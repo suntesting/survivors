@@ -1,0 +1,69 @@
+# Automated testing for the Survivors alpha, mirroring the two local tiers
+# documented in .summer/plans/testing.md:
+#   1. dotnet test (Tests/Survivors.Tests.csproj) -- pure logic regression tests.
+#   2. A headless Godot boot check, same idea as test-smoke.ps1 but run here on
+#      Linux instead of Windows (GitHub-hosted runners have unrestricted
+#      internet, unlike the sandbox that authored this file -- see the
+#      "Continuous integration" section of testing.md for why this exists).
+#
+# NOTE: this workflow has not been run yet as of the commit that adds it -- the
+# exact Godot release asset URL below is written from a well-established naming
+# convention (matches the Windows mono build already confirmed working
+# locally), but hasn't been confirmed against the real GitHub release. If the
+# "Download Godot" step 404s, check
+# https://github.com/godotengine/godot/releases/tag/4.7.2-stable for the real
+# asset name and fix the GODOT_ZIP line below.
+
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  test-and-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Unit tests (dotnet test)
+        working-directory: Tests
+        run: dotnet test
+
+      - name: Build game project (dotnet build)
+        run: dotnet build Survivors.csproj
+
+      - name: Download Godot (.NET build, headless-capable Linux binary)
+        run: |
+          set -e
+          GODOT_VERSION=4.7.2
+          GODOT_DIR="Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64"
+          GODOT_ZIP="${GODOT_DIR}.zip"
+          curl -fL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/${GODOT_ZIP}"
+          unzip -q godot.zip
+          chmod +x "${GODOT_DIR}/${GODOT_DIR}"
+          echo "GODOT_BIN=${PWD}/${GODOT_DIR}/${GODOT_DIR}" >> "$GITHUB_ENV"
+
+      - name: Headless smoke test
+        run: |
+          set -e
+          # --quit-after 1 can fail to import resources correctly (known Godot
+          # quirk, godotengine/godot#77508) -- use 5 frames, same as test-smoke.ps1.
+          OUTPUT=$("$GODOT_BIN" --path . --headless --quit-after 5 2>&1) || true
+          echo "$OUTPUT"
+          if echo "$OUTPUT" | grep -E "ERROR:|SCRIPT ERROR:"; then
+            echo ""
+            echo "SMOKE TEST FAILED -- error(s) found above."
+            exit 1
+          fi
+          echo ""
+          echo "SMOKE TEST PASSED -- built cleanly and ran 5 frames headless with no errors."

@@ -1,0 +1,223 @@
+using Godot;
+
+namespace Survivors
+{
+    /// <summary>
+    /// Core player movement + combat controller (GDD sections 3-4):
+    /// WASD movement, spacebar dodge/roll with a cooldown and brief invulnerability
+    /// window, manual mouse aim, and left-click to fire.
+    ///
+    /// Built entirely in code (no separate .tscn) for the alpha: it constructs its
+    /// own mesh/collision/camera children in _Ready() so there's no hand-authored
+    /// scene file to get wrong without the editor available to verify it. Swap in
+    /// real art/animation later without touching this logic.
+    /// </summary>
+    public partial class PlayerController : CharacterBody3D
+    {
+        public PlayerStats Stats { get; private set; }
+        public bool IsDead { get; private set; } = false;
+
+        private const float Gravity = 20f;
+        private const float DodgeDistance = 4.0f;
+        private const float DodgeDurationSeconds = 0.2f;
+        private const float FireCooldownSeconds = 0.35f;
+        private const float ProjectileDamage = 10f;
+
+        private Node3D _visualRoot;
+
+        private float _dodgeTimeRemaining = 0f;
+        private float _dodgeCooldownRemaining = 0f;
+        private Vector3 _dodgeDirection = Vector3.Zero;
+        private float _fireCooldownRemaining = 0f;
+        private bool _invulnerable = false;
+        private Vector3 _aimDirection = Vector3.Forward;
+
+        public override void _Ready()
+        {
+            SetCollisionLayerValue(2, true); // player lives on layer 2
+            SetCollisionMaskValue(1, true);  // collide with world/ground
+            SetCollisionMaskValue(3, true);  // collide with enemies
+
+            Stats = new PlayerStats();
+            AddChild(Stats);
+            Stats.Died += OnDied;
+
+            var collisionShape = new CollisionShape3D
+            {
+                Shape = new CapsuleShape3D { Radius = 0.4f, Height = 1.6f },
+                Position = new Vector3(0, 0.8f, 0)
+            };
+            AddChild(collisionShape);
+
+            // Grey-box visuals -- art direction (GDD section 12) is still open.
+            _visualRoot = new Node3D();
+            AddChild(_visualRoot);
+
+            var mesh = new MeshInstance3D
+            {
+                Mesh = new CapsuleMesh { Radius = 0.4f, Height = 1.6f },
+                Position = new Vector3(0, 0.8f, 0),
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.2f, 0.45f, 0.85f) }
+            };
+            _visualRoot.AddChild(mesh);
+
+            var aimIndicator = new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(0.15f, 0.15f, 0.6f) },
+                Position = new Vector3(0, 0.9f, -0.6f),
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.9f, 0.9f, 0.2f) }
+            };
+            _visualRoot.AddChild(aimIndicator);
+
+            // Fixed-offset top-down-ish chase camera. This node never rotates
+            // (see _PhysicsProcess), so the camera keeps a constant world
+            // orientation as its parent translates -- simplest way to get a
+            // stable top-down feel without a dedicated camera rig.
+            var camera = new Camera3D
+            {
+                Position = new Vector3(0, 11f, 7f)
+            };
+            AddChild(camera);
+            camera.LookAt(GlobalPosition, Vector3.Up);
+            camera.MakeCurrent();
+        }
+
+        public override void _Input(InputEvent @event)
+        {
+            if (IsDead) return;
+
+            if (@event is InputEventKey keyEvent && keyEvent.Keycode == Key.Space && keyEvent.Pressed && !keyEvent.Echo)
+            {
+                Vector2 moveInput = GetMoveInput();
+                Vector3 direction = moveInput.LengthSquared() > 0.0001f
+                    ? new Vector3(moveInput.X, 0, moveInput.Y).Normalized()
+                    : _aimDirection;
+                TryStartDodge(direction);
+            }
+        }
+
+        public override void _PhysicsProcess(double delta)
+        {
+            if (IsDead)
+            {
+                Velocity = Vector3.Zero;
+                return;
+            }
+
+            float dt = (float)delta;
+            TickTimers(dt);
+            HandleAiming();
+
+            if (_dodgeTimeRemaining > 0f)
+            {
+                Vector3 horizontal = _dodgeDirection * (DodgeDistance / DodgeDurationSeconds);
+                Velocity = new Vector3(horizontal.X, Velocity.Y, horizontal.Z);
+            }
+            else
+            {
+                Vector2 inputDir = GetMoveInput();
+                Vector3 moveDir = new Vector3(inputDir.X, 0, inputDir.Y);
+                Velocity = new Vector3(moveDir.X * Stats.MoveSpeed, Velocity.Y, moveDir.Z * Stats.MoveSpeed);
+            }
+
+            if (!IsOnFloor())
+            {
+                Velocity -= new Vector3(0, Gravity * dt, 0);
+            }
+
+            MoveAndSlide();
+
+            if (Input.IsMouseButtonPressed(MouseButton.Left) && _fireCooldownRemaining <= 0f)
+            {
+                Fire();
+            }
+        }
+
+        public void ApplyContactDamage(float amount)
+        {
+            if (_invulnerable || IsDead) return;
+            Stats.TakeDamage(amount);
+        }
+
+        private void TickTimers(float dt)
+        {
+            if (_dodgeCooldownRemaining > 0f) _dodgeCooldownRemaining -= dt;
+            if (_fireCooldownRemaining > 0f) _fireCooldownRemaining -= dt;
+
+            if (_dodgeTimeRemaining > 0f)
+            {
+                _dodgeTimeRemaining -= dt;
+                if (_dodgeTimeRemaining <= 0f)
+                {
+                    _dodgeTimeRemaining = 0f;
+                    _invulnerable = false;
+                }
+            }
+        }
+
+        private void TryStartDodge(Vector3 direction)
+        {
+            if (_dodgeCooldownRemaining > 0f || _dodgeTimeRemaining > 0f) return;
+            if (direction.LengthSquared() < 0.0001f) return;
+
+            _dodgeDirection = direction.Normalized();
+            _dodgeTimeRemaining = DodgeDurationSeconds;
+            _dodgeCooldownRemaining = Stats.DodgeCooldownSeconds;
+            _invulnerable = true;
+        }
+
+        private void HandleAiming()
+        {
+            var camera = GetViewport().GetCamera3D();
+            if (camera == null) return;
+
+            Vector2 mousePos = GetViewport().GetMousePosition();
+            Vector3 rayOrigin = camera.ProjectRayOrigin(mousePos);
+            Vector3 rayDir = camera.ProjectRayNormal(mousePos);
+
+            if (Mathf.Abs(rayDir.Y) <= 0.0001f) return;
+
+            float t = (GlobalPosition.Y - rayOrigin.Y) / rayDir.Y;
+            if (t <= 0f) return;
+
+            Vector3 hitPoint = rayOrigin + rayDir * t;
+            Vector3 aimVector = hitPoint - GlobalPosition;
+            aimVector.Y = 0f;
+            if (aimVector.LengthSquared() <= 0.0001f) return;
+
+            _aimDirection = aimVector.Normalized();
+            _visualRoot.LookAt(_visualRoot.GlobalPosition + _aimDirection, Vector3.Up);
+        }
+
+        private void Fire()
+        {
+            _fireCooldownRemaining = FireCooldownSeconds / Mathf.Max(0.1f, Stats.FireRateMultiplier);
+
+            var projectile = new Projectile
+            {
+                Direction = _aimDirection,
+                Damage = ProjectileDamage * Stats.DamageMultiplier,
+                GlobalPosition = GlobalPosition + _aimDirection * 0.6f + new Vector3(0, 0.9f, 0)
+            };
+            GetParent().AddChild(projectile);
+        }
+
+        private Vector2 GetMoveInput()
+        {
+            float x = 0f, y = 0f;
+            if (Input.IsKeyPressed(Key.D)) x += 1f;
+            if (Input.IsKeyPressed(Key.A)) x -= 1f;
+            if (Input.IsKeyPressed(Key.S)) y += 1f;
+            if (Input.IsKeyPressed(Key.W)) y -= 1f;
+
+            Vector2 v = new Vector2(x, y);
+            return v.LengthSquared() > 1f ? v.Normalized() : v;
+        }
+
+        private void OnDied()
+        {
+            IsDead = true;
+            RoundManager.Instance?.PlayerWiped();
+        }
+    }
+}

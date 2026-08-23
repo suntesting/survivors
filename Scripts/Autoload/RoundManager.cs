@@ -1,0 +1,69 @@
+using Godot;
+
+namespace Survivors
+{
+    /// <summary>
+    /// Autoload singleton. Drives the round countdown (GDD section 9.1), exposes
+    /// ElapsedFraction for the spawner's difficulty ramp, and fires round
+    /// win/lose. Round mode (Standard/Fast/Blitz) comes from GameModeConfig.
+    ///
+    /// Register as an autoload named "RoundManager" in project.godot.
+    /// </summary>
+    public partial class RoundManager : Node
+    {
+        public static RoundManager Instance { get; private set; }
+
+        [Signal] public delegate void RoundStartedEventHandler();
+        [Signal] public delegate void RoundEndedEventHandler(bool won);
+        [Signal] public delegate void TimeRemainingChangedEventHandler(float secondsRemaining);
+
+        public bool IsRoundActive { get; private set; } = false;
+        public float ElapsedSeconds { get; private set; } = 0f;
+        public float RoundLengthSeconds { get; private set; } = 1200f;
+
+        public float ElapsedFraction => RoundLengthSeconds > 0f
+            ? Mathf.Clamp(ElapsedSeconds / RoundLengthSeconds, 0f, 1f)
+            : 0f;
+
+        public override void _EnterTree()
+        {
+            Instance = this;
+        }
+
+        public override void _Process(double delta)
+        {
+            if (!IsRoundActive) return;
+
+            ElapsedSeconds += (float)delta;
+            EmitSignal(SignalName.TimeRemainingChanged, Mathf.Max(0f, RoundLengthSeconds - ElapsedSeconds));
+
+            if (ElapsedSeconds >= RoundLengthSeconds)
+            {
+                EndRound(won: true);
+            }
+        }
+
+        public void StartRound()
+        {
+            RoundLengthSeconds = GameModeConfig.Instance.RoundLengthSeconds;
+            ElapsedSeconds = 0f;
+            IsRoundActive = true;
+            XPManager.Instance?.ResetForNewRound();
+            EmitSignal(SignalName.RoundStarted);
+        }
+
+        /// <summary>Alpha is single-player, so the lone player dying ends the round -- the shape matches "party wiped" for later co-op.</summary>
+        public void PlayerWiped()
+        {
+            EndRound(won: false);
+        }
+
+        private void EndRound(bool won)
+        {
+            if (!IsRoundActive) return;
+            IsRoundActive = false;
+            XPManager.Instance?.AwardRoundEndXP();
+            EmitSignal(SignalName.RoundEnded, won);
+        }
+    }
+}

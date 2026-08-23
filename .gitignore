@@ -1,0 +1,32 @@
+# Godot 4 editor import cache -- regenerated automatically, don't commit.
+.godot/
+.import/
+export_presets.cfg
+
+# .NET / Visual Studio build output.
+bin/
+obj/
+*.user
+
+# IDE folders.
+.vs/
+.vscode/
+.idea/
+
+# Godot engine binaries themselves -- large downloads, not project source.
+# Covers both the extracted .NET build folder (Godot_v4.7.2-stable_mono_win64/,
+# referenced in alpha-notes.md/testing.md) AND any loose .exe sitting in the
+# project root (e.g. the Standard build downloaded during initial setup --
+# see alpha-notes.md for why that one shouldn't be used to run the game
+# anyway).
+Godot_v*-stable_mono_win64/
+Godot_v*-stable_mono_linux_x86_64/
+Godot_v*.exe
+*.zip
+
+# Backup files some editors/tools drop next to what they edit.
+*.bak
+
+# OS cruft.
+.DS_Store
+Thumbs.db
