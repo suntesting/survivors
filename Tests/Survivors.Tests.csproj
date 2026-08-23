@@ -14,9 +14,14 @@
 
   <ItemGroup>
     <!-- Pure game-logic files only; no GodotSharp reference in this project,
-         so only files with zero Godot dependency can be included here. -->
-    <Compile Include="..\Scripts\Core\RoundModeMath.cs" LinkBase="GameLogic" />
-    <Compile Include="..\Scripts\Core\SkillTreeData.cs" LinkBase="GameLogic" />
+         so only files with zero Godot dependency can be included here.
+         Forward slashes here, not backslashes: MSBuild on Windows tolerates
+         backslash path separators in Include paths, but MSBuild on Linux
+         (which the GitHub Actions CI runner uses) does not -- a backslash
+         path fails to resolve there and the whole build fails immediately.
+         Forward slashes work identically on both platforms. -->
+    <Compile Include="../Scripts/Core/RoundModeMath.cs" LinkBase="GameLogic" />
+    <Compile Include="../Scripts/Core/SkillTreeData.cs" LinkBase="GameLogic" />
   </ItemGroup>
 
 </Project>
