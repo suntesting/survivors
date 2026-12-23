@@ -50,19 +50,34 @@ jobs:
           GODOT_ZIP="${GODOT_DIR}.zip"
           curl -fL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/${GODOT_ZIP}"
           unzip -q godot.zip
-          chmod +x "${GODOT_DIR}/${GODOT_DIR}"
-          echo "GODOT_BIN=${PWD}/${GODOT_DIR}/${GODOT_DIR}" >> "$GITHUB_ENV"
+          ls -la "$GODOT_DIR"
+          # The binary is not named exactly like its folder, so find it.
+          GODOT_BIN=$(find "$PWD/$GODOT_DIR" -maxdepth 1 -type f -name "Godot_v*" -print -quit)
+          if [ -z "$GODOT_BIN" ]; then
+            echo "No Godot binary found in $GODOT_DIR"
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
 
       - name: Headless smoke test
         run: |
           set -e
           # --quit-after 1 can fail to import resources correctly (known Godot
           # quirk, godotengine/godot#77508) -- use 5 frames, same as test-smoke.ps1.
-          OUTPUT=$("$GODOT_BIN" --path . --headless --quit-after 5 2>&1) || true
+          OUTPUT=$("$GODOT_BIN" --path . --headless --quit-after 5 2>&1) && STATUS=0 || STATUS=$?
           echo "$OUTPUT"
+          if ! echo "$OUTPUT" | grep -q "Godot Engine v"; then
+            echo "SMOKE TEST FAILED -- no output captured from Godot (exit $STATUS)."
+            exit 1
+          fi
           if echo "$OUTPUT" | grep -E "ERROR:|SCRIPT ERROR:"; then
             echo ""
             echo "SMOKE TEST FAILED -- error(s) found above."
+            exit 1
+          fi
+          if [ "$STATUS" -ne 0 ]; then
+            echo "SMOKE TEST FAILED -- Godot exited with code $STATUS."
             exit 1
           fi
           echo ""

@@ -14,11 +14,13 @@
     .\test-smoke.ps1
 
 .EXAMPLE
-    .\test-smoke.ps1 -GodotExe "D:\Tools\Godot_mono\Godot_v4.7.2-stable_mono_win64.exe"
+    .\test-smoke.ps1 -GodotExe "D:\Tools\Godot_mono\Godot_v4.7.2-stable_mono_win64_console.exe"
 #>
 
 param(
-    [string]$GodotExe = "$PSScriptRoot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe",
+    # The _console build is required: the plain .exe is a GUI program whose output
+    # PowerShell can't reliably capture, which made this test pass without checking anything.
+    [string]$GodotExe = "$PSScriptRoot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe",
     # Godot has a known quirk where --quit-after 1 can fail to import resources correctly;
     # use a small-but-safe number of frames instead (see godotengine/godot#77508).
     [int]$QuitAfterFrames = 5
@@ -42,13 +44,29 @@ if (-not (Test-Path $GodotExe)) {
     exit 1
 }
 
-$godotOutput = & $GodotExe --path "$projectPath" --headless --quit-after $QuitAfterFrames 2>&1
+# Windows PowerShell turns redirected stderr lines into error records, which would
+# abort the script under "Stop" before the results below are reported.
+$ErrorActionPreference = "Continue"
+$godotOutput = @(& $GodotExe --path "$projectPath" --headless --quit-after $QuitAfterFrames 2>&1 | ForEach-Object { "$_" })
+$godotExit = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
 $godotOutput | ForEach-Object { Write-Host $_ }
+
+# No version banner means we never saw Godot's output, so "no errors" would prove nothing.
+if (-not ($godotOutput -match "Godot Engine v")) {
+    Write-Host "`nSMOKE TEST FAILED -- no output captured from Godot (exit $godotExit)." -ForegroundColor Red
+    Write-Host "If you passed -GodotExe, point it at the _console.exe build." -ForegroundColor Yellow
+    exit 1
+}
 
 $errorLines = $godotOutput | Where-Object { $_ -match "ERROR:|SCRIPT ERROR:" }
 if ($errorLines) {
     Write-Host "`nSMOKE TEST FAILED -- error(s) found:" -ForegroundColor Red
     $errorLines | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+    exit 1
+}
+if ($godotExit -ne 0) {
+    Write-Host "`nSMOKE TEST FAILED -- Godot exited with code $godotExit." -ForegroundColor Red
     exit 1
 }
 
