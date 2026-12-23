@@ -48,6 +48,8 @@ It runs `dotnet build`, and if that succeeds, launches the Godot .NET build head
 
 It defaults to looking for Godot at `Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe` right next to it (matching where you extracted it) — pass `-GodotExe <path>` if you ever move it. Always use the `_console.exe` build: the plain one's output can't be captured reliably, and the test now fails if it sees no output from Godot.
 
+It then runs `Tests/smoke_fire.gd` inside the engine, which starts a run, holds left click, and fails if fewer than 3 shots are fired or any error is printed.
+
 **What it catches that the unit tests can't:** exactly the two problems we hit getting here — a Godot build without C# support, a project that's never been built — plus anything that only fails at runtime inside the engine: a bad autoload reference, a node that doesn't exist where a script expects it, a null reference in `_Ready()`, and so on. It does **not** verify gameplay actually behaves correctly (the player moves, dodging grants invulnerability, enemies spawn on schedule) — 5 frames headless with no input is enough to catch "does it crash on boot," not "does it play right."
 
 ## Tier 3: GitHub Actions CI (`.github/workflows/ci.yml`)
