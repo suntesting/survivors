@@ -82,3 +82,13 @@ jobs:
           fi
           echo ""
           echo "SMOKE TEST PASSED -- built cleanly and ran 5 frames headless with no errors."
+
+      - name: Headless shooting test
+        run: |
+          set -e
+          OUTPUT=$("$GODOT_BIN" --path . --headless --script res://Tests/smoke_fire.gd 2>&1) && STATUS=0 || STATUS=$?
+          echo "$OUTPUT"
+          if [ "$STATUS" -ne 0 ] || echo "$OUTPUT" | grep -q "ERROR:" || ! echo "$OUTPUT" | grep -qF "[smoke_fire] OK"; then
+            echo "SHOOTING TEST FAILED (exit $STATUS) -- see the output above."
+            exit 1
+          fi

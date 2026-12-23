@@ -196,10 +196,11 @@ namespace Survivors
             var projectile = new Projectile
             {
                 Direction = _aimDirection,
-                Damage = ProjectileDamage * Stats.DamageMultiplier,
-                GlobalPosition = GlobalPosition + _aimDirection * 0.6f + new Vector3(0, 0.9f, 0)
+                Damage = ProjectileDamage * Stats.DamageMultiplier
             };
             GetParent().AddChild(projectile);
+            // GlobalPosition only works once the node is in the scene tree.
+            projectile.GlobalPosition = GlobalPosition + _aimDirection * 0.6f + new Vector3(0, 0.9f, 0);
         }
 
         private Vector2 GetMoveInput()

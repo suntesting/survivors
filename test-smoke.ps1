@@ -3,7 +3,8 @@
     Build + headless smoke test for the Survivors Godot project.
     Automates the two manual steps used to find and fix the last two issues:
     (1) does the C# project compile, and (2) does Godot boot the main scene
-    headless for a few frames without printing any ERROR: lines.
+    headless for a few frames without printing any ERROR: lines. Then
+    (3) starts a run and fires a few shots (Tests/smoke_fire.gd).
 
 .DESCRIPTION
     Run this after any code change instead of repeating "dotnet build" and the
@@ -29,7 +30,7 @@ param(
 $ErrorActionPreference = "Stop"
 $projectPath = $PSScriptRoot
 
-Write-Host "== 1/2: dotnet build ==" -ForegroundColor Cyan
+Write-Host "== 1/3: dotnet build ==" -ForegroundColor Cyan
 & dotnet build "$projectPath\Survivors.csproj"
 if ($LASTEXITCODE -ne 0) {
     Write-Host "`nBUILD FAILED (exit $LASTEXITCODE)" -ForegroundColor Red
@@ -37,38 +38,44 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host "Build OK." -ForegroundColor Green
 
-Write-Host "`n== 2/2: Godot headless smoke test ($QuitAfterFrames frames) ==" -ForegroundColor Cyan
+Write-Host "`n== 2/3: Godot headless smoke test ($QuitAfterFrames frames) ==" -ForegroundColor Cyan
 if (-not (Test-Path $GodotExe)) {
     Write-Host "Godot .NET executable not found at: $GodotExe" -ForegroundColor Red
     Write-Host "Pass -GodotExe <path> if it's installed somewhere else." -ForegroundColor Yellow
     exit 1
 }
 
-# Windows PowerShell turns redirected stderr lines into error records, which would
-# abort the script under "Stop" before the results below are reported.
-$ErrorActionPreference = "Continue"
-$godotOutput = @(& $GodotExe --path "$projectPath" --headless --quit-after $QuitAfterFrames 2>&1 | ForEach-Object { "$_" })
-$godotExit = $LASTEXITCODE
-$ErrorActionPreference = "Stop"
-$godotOutput | ForEach-Object { Write-Host $_ }
+function Invoke-GodotCheck([string]$Name, [string[]]$GodotArgs) {
+    # Windows PowerShell turns redirected stderr lines into error records, which would
+    # abort the script under "Stop" before the results below are reported.
+    $ErrorActionPreference = "Continue"
+    $godotOutput = @(& $GodotExe --path "$projectPath" --headless @GodotArgs 2>&1 | ForEach-Object { "$_" })
+    $godotExit = $LASTEXITCODE
+    $godotOutput | ForEach-Object { Write-Host $_ }
 
-# No version banner means we never saw Godot's output, so "no errors" would prove nothing.
-if (-not ($godotOutput -match "Godot Engine v")) {
-    Write-Host "`nSMOKE TEST FAILED -- no output captured from Godot (exit $godotExit)." -ForegroundColor Red
-    Write-Host "If you passed -GodotExe, point it at the _console.exe build." -ForegroundColor Yellow
-    exit 1
+    # No version banner means we never saw Godot's output, so "no errors" would prove nothing.
+    if (-not ($godotOutput -match "Godot Engine v")) {
+        Write-Host "`n$Name FAILED -- no output captured from Godot (exit $godotExit)." -ForegroundColor Red
+        Write-Host "If you passed -GodotExe, point it at the _console.exe build." -ForegroundColor Yellow
+        exit 1
+    }
+
+    $errorLines = $godotOutput | Where-Object { $_ -match "ERROR:|SCRIPT ERROR:" }
+    if ($errorLines) {
+        Write-Host "`n$Name FAILED -- error(s) found:" -ForegroundColor Red
+        $errorLines | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+        exit 1
+    }
+    if ($godotExit -ne 0) {
+        Write-Host "`n$Name FAILED -- Godot exited with code $godotExit." -ForegroundColor Red
+        exit 1
+    }
 }
 
-$errorLines = $godotOutput | Where-Object { $_ -match "ERROR:|SCRIPT ERROR:" }
-if ($errorLines) {
-    Write-Host "`nSMOKE TEST FAILED -- error(s) found:" -ForegroundColor Red
-    $errorLines | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
-    exit 1
-}
-if ($godotExit -ne 0) {
-    Write-Host "`nSMOKE TEST FAILED -- Godot exited with code $godotExit." -ForegroundColor Red
-    exit 1
-}
+Invoke-GodotCheck "SMOKE TEST" @("--quit-after", "$QuitAfterFrames")
 
-Write-Host "`nSMOKE TEST PASSED -- built cleanly and ran $QuitAfterFrames frames headless with no errors." -ForegroundColor Green
+Write-Host "`n== 3/3: Godot headless shooting test ==" -ForegroundColor Cyan
+Invoke-GodotCheck "SHOOTING TEST" @("--script", "res://Tests/smoke_fire.gd")
+
+Write-Host "`nSMOKE TEST PASSED -- built cleanly, ran $QuitAfterFrames frames headless, and fired shots with no errors." -ForegroundColor Green
 exit 0
