@@ -46,7 +46,7 @@ This automates the exact two-step process we did by hand to get the alpha runnin
 
 It runs `dotnet build`, and if that succeeds, launches the Godot .NET build headless (`--headless --quit-after 5` — 5 frames rather than 1, since Godot has a known quirk where `--quit-after 1` can fail to import resources correctly) and scans the output for `ERROR:`/`SCRIPT ERROR:` lines. Exit code 0 means both steps were clean; exit code 1 means something needs fixing, with the relevant lines printed.
 
-It defaults to looking for Godot at `Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe` right next to it (matching where you extracted it) — pass `-GodotExe <path>` if you ever move it.
+It defaults to looking for Godot at `Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe` right next to it (matching where you extracted it) — pass `-GodotExe <path>` if you ever move it. Always use the `_console.exe` build: the plain one's output can't be captured reliably, and the test now fails if it sees no output from Godot.
 
 **What it catches that the unit tests can't:** exactly the two problems we hit getting here — a Godot build without C# support, a project that's never been built — plus anything that only fails at runtime inside the engine: a bad autoload reference, a node that doesn't exist where a script expects it, a null reference in `_Ready()`, and so on. It does **not** verify gameplay actually behaves correctly (the player moves, dodging grants invulnerability, enemies spawn on schedule) — 5 frames headless with no input is enough to catch "does it crash on boot," not "does it play right."
 
