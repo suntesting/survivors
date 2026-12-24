@@ -18,7 +18,12 @@ namespace Survivors
         [Export] public float SpawnRadius = 16f;
 
         public Node3D Target;
+        private const float MinSpawnDistance = 9f;
+        private const float PathRefreshSeconds = 0.15f;
+
+        private readonly FlowField _paths = ArenaLayout.BuildFlowField();
         private float _timeUntilNextSpawn;
+        private float _timeUntilPathRefresh;
 
         public override void _Ready()
         {
@@ -38,6 +43,14 @@ namespace Survivors
             }
         }
 
+        public override void _PhysicsProcess(double delta)
+        {
+            _timeUntilPathRefresh -= (float)delta;
+            if (_timeUntilPathRefresh > 0f || !IsInstanceValid(Target)) return;
+            _timeUntilPathRefresh = PathRefreshSeconds;
+            _paths.SetTarget(Target.GlobalPosition.X, Target.GlobalPosition.Z);
+        }
+
         private float CurrentBaselineInterval()
         {
             var round = RoundManager.Instance;
@@ -49,11 +62,26 @@ namespace Survivors
         {
             if (Target == null) return;
 
-            var enemy = new ZombieBasic { Target = Target };
-            float angle = GD.Randf() * Mathf.Tau;
-            Vector3 offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * SpawnRadius;
-            enemy.Position = Target.GlobalPosition + offset;
-            GetParent().AddChild(enemy);
+            GetParent().AddChild(new ZombieBasic { Target = Target, Paths = _paths, Position = PickSpawnPoint() });
+        }
+
+        /// <summary>An open spot at SpawnRadius from the player, or failing that anywhere open that isn't too close.</summary>
+        private Vector3 PickSpawnPoint()
+        {
+            Vector3 player = Target.GlobalPosition;
+            for (int i = 0; i < 20; i++)
+            {
+                float angle = GD.Randf() * Mathf.Tau;
+                float x = player.X + Mathf.Cos(angle) * SpawnRadius, z = player.Z + Mathf.Sin(angle) * SpawnRadius;
+                if (_paths.IsFree(x, z)) return new Vector3(x, 0, z);
+            }
+            while (true)
+            {
+                float x = (float)GD.RandRange(-ArenaLayout.HalfSize, ArenaLayout.HalfSize);
+                float z = (float)GD.RandRange(-ArenaLayout.HalfSize, ArenaLayout.HalfSize);
+                bool farEnough = new Vector2(x - player.X, z - player.Z).Length() >= MinSpawnDistance;
+                if (farEnough && _paths.IsFree(x, z)) return new Vector3(x, 0, z);
+            }
         }
     }
 }

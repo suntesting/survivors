@@ -22,8 +22,6 @@ namespace Survivors
     /// </summary>
     public partial class Main : Node3D
     {
-        private const float ArenaHalfSize = 24f;
-
         private SkillTreeUI _skillTreeUI;
         private HUD _hud;
         private UpgradeChoiceUI _upgradeUI;
@@ -57,7 +55,8 @@ namespace Survivors
             AddChild(_arenaRoot);
 
             Arena.AddLighting(_arenaRoot);
-            BuildGround(_arenaRoot);
+            Scenery.Build(_arenaRoot);
+            BuildCollision(_arenaRoot);
 
             _player = new PlayerController();
             _arenaRoot.AddChild(_player);
@@ -96,20 +95,30 @@ namespace Survivors
             _skillTreeUI.Open(StartRun);
         }
 
-        private void BuildGround(Node3D parent)
+        private static void BuildCollision(Node3D parent)
         {
-            var ground = new StaticBody3D();
-            parent.AddChild(ground);
-            ground.SetCollisionLayerValue(1, true);
+            const float half = ArenaLayout.HalfSize, wall = 1f, wallHeight = 4f;
+            var world = new StaticBody3D();
+            world.SetCollisionLayerValue(1, true);
+            parent.AddChild(world);
 
-            var collision = new CollisionShape3D
+            void AddBox(float x, float y, float z, float width, float height, float depth) =>
+                world.AddChild(new CollisionShape3D
+                {
+                    Shape = new BoxShape3D { Size = new Vector3(width, height, depth) },
+                    Position = new Vector3(x, y, z)
+                });
+
+            AddBox(0, -0.5f, 0, (half + wall) * 2f, 1f, (half + wall) * 2f);
+            foreach (int side in new[] { -1, 1 })
             {
-                Shape = new BoxShape3D { Size = new Vector3(ArenaHalfSize * 2f, 1f, ArenaHalfSize * 2f) },
-                Position = new Vector3(0, -0.5f, 0)
-            };
-            ground.AddChild(collision);
-
-            Arena.AddGround(ground, ArenaHalfSize);
+                AddBox((half + wall / 2f) * side, wallHeight / 2f, 0, wall, wallHeight, (half + wall) * 2f);
+                AddBox(0, wallHeight / 2f, (half + wall / 2f) * side, (half + wall) * 2f, wallHeight, wall);
+            }
+            foreach (var prop in ArenaLayout.Props)
+            {
+                AddBox(prop.X, prop.Height / 2f, prop.Z, prop.SizeX, prop.Height, prop.SizeZ);
+            }
         }
     }
 }

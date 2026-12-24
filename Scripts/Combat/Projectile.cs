@@ -23,6 +23,7 @@ namespace Survivors
         public override void _Ready()
         {
             CollisionLayer = 0;
+            SetCollisionMaskValue(1, true); // world
             SetCollisionMaskValue(3, true); // layer 3 = enemies (see EnemyBase)
             Monitoring = true;
 
@@ -62,12 +63,10 @@ namespace Survivors
 
         private void OnBodyEntered(Node3D body)
         {
-            if (body is EnemyBase enemy)
-            {
-                Effects.BulletHit(GetParent<Node3D>(), GlobalPosition);
-                enemy.TakeDamage(Damage);
-                QueueFree();
-            }
+            // Anything else it can touch is part of the arena: walls and tall cover.
+            Effects.BulletHit(GetParent<Node3D>(), GlobalPosition);
+            if (body is EnemyBase enemy) enemy.TakeDamage(Damage);
+            QueueFree();
         }
     }
 }

@@ -50,7 +50,7 @@ void fragment() {
 
         private static readonly Dictionary<(Vector2, Vector2, float), ArrayMesh> Meshes = new();
         private static readonly Dictionary<(Color, float), StandardMaterial3D> Materials = new();
-        private static StandardMaterial3D _shadowMaterial;
+        private static readonly Dictionary<Color, StandardMaterial3D> DiscMaterials = new();
 
         /// <summary>A box, centred on its origin, whose top and bottom (width, depth) can differ.</summary>
         public static ArrayMesh TaperedBox(Vector2 bottom, Vector2 top, float height)
@@ -95,29 +95,39 @@ void fragment() {
         /// <summary>A soft dark disc under a character: far cheaper than real-time shadows.</summary>
         public static MeshInstance3D BlobShadow(float diameter)
         {
-            _shadowMaterial ??= new StandardMaterial3D
+            var shadow = SoftDisc(diameter, new Color(0, 0, 0, 0.55f));
+            shadow.Position = new Vector3(0, 0.03f, 0);
+            return shadow;
+        }
+
+        /// <summary>A flat disc on the ground that fades out towards its edge.</summary>
+        public static MeshInstance3D SoftDisc(float diameter, Color color)
+        {
+            if (!DiscMaterials.TryGetValue(color, out var material))
             {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                AlbedoTexture = new GradientTexture2D
+                DiscMaterials[color] = material = new StandardMaterial3D
                 {
-                    Width = 64,
-                    Height = 64,
-                    Fill = GradientTexture2D.FillEnum.Radial,
-                    FillFrom = new Vector2(0.5f, 0.5f),
-                    FillTo = new Vector2(0.5f, 0f),
-                    Gradient = new Gradient
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    AlbedoTexture = new GradientTexture2D
                     {
-                        Offsets = new[] { 0f, 1f },
-                        Colors = new[] { new Color(0, 0, 0, 0.55f), new Color(0, 0, 0, 0f) }
+                        Width = 64,
+                        Height = 64,
+                        Fill = GradientTexture2D.FillEnum.Radial,
+                        FillFrom = new Vector2(0.5f, 0.5f),
+                        FillTo = new Vector2(0.5f, 0f),
+                        Gradient = new Gradient
+                        {
+                            Offsets = new[] { 0f, 1f },
+                            Colors = new[] { color, new Color(color, 0f) }
+                        }
                     }
-                }
-            };
+                };
+            }
             return new MeshInstance3D
             {
                 Mesh = new PlaneMesh { Size = Vector2.One * diameter },
-                MaterialOverride = _shadowMaterial,
-                Position = new Vector3(0, 0.02f, 0)
+                MaterialOverride = material
             };
         }
 

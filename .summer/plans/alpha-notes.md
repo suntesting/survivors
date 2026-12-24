@@ -123,3 +123,10 @@ The grey-box capsules are replaced by low-poly characters built and animated in 
 - `LowPoly.cs` and `Arena.cs` hold the shared meshes, materials, lighting and ground.
 
 **Animation lab:** run Godot with `--path . res://AnimationLab.tscn` to view the models and trigger every animation and effect with buttons.
+
+## Arena: walls, cover and scenery (2026-12-24)
+
+- `Scripts/Core/ArenaLayout.cs` lists every prop and its position. Add or move cover there; collision, pathfinding, spawning and visuals all follow it, and `Tests/ArenaLayoutTests.cs` checks nothing overlaps or gets sealed off.
+- **Low cover** (sandbags, barriers, planters, rubble) stops zombies but can be fired over. **Tall cover** (cars, containers, crates, dumpsters, walls) also stops shots.
+- `Scripts/Core/FlowField.cs` guides the whole horde around obstacles with one shared search from the player.
+- **Don't use real-time lamp lights (`OmniLight3D`).** They repeatedly crashed the graphics driver on an Intel HD 520 (Windows event 4101). `LowPoly.SoftDisc` paints the lamp glow instead.
