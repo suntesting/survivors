@@ -48,7 +48,7 @@ It runs `dotnet build`, and if that succeeds, launches the Godot .NET build head
 
 It defaults to looking for Godot at `Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe` right next to it (matching where you extracted it) — pass `-GodotExe <path>` if you ever move it. Always use the `_console.exe` build: the plain one's output can't be captured reliably, and the test now fails if it sees no output from Godot.
 
-It then runs `Tests/smoke_fire.gd` inside the engine, which starts a run, holds left click, and fails if fewer than 3 shots are fired or any error is printed. Last, `Tests/smoke_save.gd` plays a 2-second round, buys a Vitality rank, restarts the game and checks the points and bonus are still there. It uses its own throwaway save file.
+It then runs `Tests/smoke_play.gd` inside the engine, which starts a run, shoots, kills a zombie, takes an upgrade, dodges and dies. It fails if any step goes wrong or any error is printed. Last, `Tests/smoke_save.gd` plays a 2-second round, buys a Vitality rank, restarts the game and checks the points and bonus are still there. It uses its own throwaway save file.
 
 **Short rounds for manual testing:** add `-- --round-seconds=30` to the end of the Godot command to play 30-second rounds. The real mode lengths are unchanged, and release exports ignore the option.
 

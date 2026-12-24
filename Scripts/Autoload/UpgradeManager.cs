@@ -22,6 +22,8 @@ namespace Survivors
     {
         public static UpgradeManager Instance { get; private set; }
 
+        [Signal] public delegate void UpgradeAppliedEventHandler(string upgradeId);
+
         private Timer _timer;
         private int _interruptionIndex = 0;
         private int _pendingOffers = 0;
@@ -85,6 +87,7 @@ namespace Survivors
         private void OnChoiceMade(UpgradeDefinition chosen)
         {
             chosen.Apply(_playerStats);
+            EmitSignal(SignalName.UpgradeApplied, chosen.Id);
             _pendingOffers--;
             PresentNextOffer();
         }

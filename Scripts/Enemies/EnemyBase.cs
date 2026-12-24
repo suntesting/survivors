@@ -19,6 +19,8 @@ namespace Survivors
 
         protected float CurrentHealth;
         private float _damageTickRemaining = 0f;
+        private bool _isDead = false;
+        private ZombieRig _rig;
         private const float Gravity = 20f;
 
         public Node3D Target;
@@ -39,13 +41,8 @@ namespace Survivors
             };
             AddChild(collisionShape);
 
-            var mesh = new MeshInstance3D
-            {
-                Mesh = new CapsuleMesh { Radius = 0.4f, Height = 1.6f },
-                Position = new Vector3(0, 0.8f, 0),
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.1f, 0.1f) }
-            };
-            AddChild(mesh);
+            _rig = new ZombieRig();
+            AddChild(_rig);
         }
 
         public override void _PhysicsProcess(double delta)
@@ -61,6 +58,8 @@ namespace Survivors
                 {
                     Vector3 dir = toTarget.Normalized();
                     Velocity = new Vector3(dir.X * MoveSpeed, Velocity.Y, dir.Z * MoveSpeed);
+                    float facing = Mathf.Atan2(-dir.X, -dir.Z);
+                    _rig.Rotation = new Vector3(0, Mathf.LerpAngle(_rig.Rotation.Y, facing, Mathf.Min(1f, dt * 8f)), 0);
                 }
                 else
                 {
@@ -74,6 +73,7 @@ namespace Survivors
             }
 
             MoveAndSlide();
+            _rig.Velocity = Velocity;
 
             for (int i = 0; i < GetSlideCollisionCount(); i++)
             {
@@ -81,6 +81,7 @@ namespace Survivors
                 if (collision.GetCollider() is PlayerController player && _damageTickRemaining <= 0f)
                 {
                     player.ApplyContactDamage(ContactDamage);
+                    _rig.PlayAttack();
                     _damageTickRemaining = ContactDamageIntervalSeconds;
                 }
             }
@@ -88,7 +89,10 @@ namespace Survivors
 
         public void TakeDamage(float amount)
         {
+            if (_isDead) return; // two shots can land in the same frame
             CurrentHealth -= amount;
+            _rig.PlayHit();
+            Effects.EnemyHit(GetParent<Node3D>(), GlobalPosition + Vector3.Up);
             if (CurrentHealth <= 0f)
             {
                 Die();
@@ -97,7 +101,14 @@ namespace Survivors
 
         private void Die()
         {
+            _isDead = true;
             XPManager.Instance?.AddXP(XPReward);
+
+            // Leave the body behind to fall over; the rig frees itself afterwards.
+            var arena = GetParent<Node3D>();
+            _rig.Reparent(arena);
+            _rig.PlayDeath(removeCorpse: true);
+            Effects.EnemyDeath(arena, GlobalPosition + Vector3.Up);
             QueueFree();
         }
     }

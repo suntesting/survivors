@@ -56,7 +56,7 @@ namespace Survivors
             _arenaRoot = new Node3D();
             AddChild(_arenaRoot);
 
-            BuildLighting(_arenaRoot);
+            Arena.AddLighting(_arenaRoot);
             BuildGround(_arenaRoot);
 
             _player = new PlayerController();
@@ -109,21 +109,7 @@ namespace Survivors
             };
             ground.AddChild(collision);
 
-            var mesh = new MeshInstance3D
-            {
-                Mesh = new PlaneMesh { Size = new Vector2(ArenaHalfSize * 2f, ArenaHalfSize * 2f) },
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.25f, 0.28f, 0.22f) }
-            };
-            ground.AddChild(mesh);
-        }
-
-        private void BuildLighting(Node3D parent)
-        {
-            var light = new DirectionalLight3D
-            {
-                Rotation = new Vector3(Mathf.DegToRad(-55f), Mathf.DegToRad(-30f), 0)
-            };
-            parent.AddChild(light);
+            Arena.AddGround(ground, ArenaHalfSize);
         }
     }
 }

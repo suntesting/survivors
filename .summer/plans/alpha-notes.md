@@ -113,3 +113,13 @@ These are hardcoded key checks rather than a rebindable Input Map — deliberate
 3. Press Play. Expect: **the skill tree screen first** (0 points available on a fresh save — that's correct, you haven't earned any yet), with a "Start Run" button. Press it. You should then see a flat grey-green arena, a blue capsule (you) with a yellow aim indicator, WASD movement, mouse-aim, left-click firing yellow projectiles, spacebar dodging, red capsule zombies spawning and closing in from the edges, an HP/XP/timer HUD top-left, and a choice-of-3 popup roughly every 30 seconds that pauses the action.
 4. Let the round end (win by surviving the timer, or lose by dying). You should land back on the skill tree screen, now with skill points available (round XP ÷ 10, rounded down). Spend a few, press Start Run again, and confirm the bonus is visible (e.g. Vitality should raise the max HP shown in the HUD above 100).
 5. Whatever breaks first — tell me the exact error text (or what you saw instead) and I'll fix it.
+
+## Character models, animations and effects (2026-12-23)
+
+The grey-box capsules are replaced by low-poly characters built and animated in code (`Scripts/Visuals/`):
+
+- `CharacterRig.cs` holds the joints and shared animations (walk, dodge roll, hit, death). `SurvivorRig.cs` and `ZombieRig.cs` add each character's look and its own moves. Gameplay code only sets `Velocity` and calls `Play...` methods, so modelled characters can replace these later.
+- `Effects.cs` holds the combat effects and one effect per upgrade id.
+- `LowPoly.cs` and `Arena.cs` hold the shared meshes, materials, lighting and ground.
+
+**Animation lab:** run Godot with `--path . res://AnimationLab.tscn` to view the models and trigger every animation and effect with buttons.

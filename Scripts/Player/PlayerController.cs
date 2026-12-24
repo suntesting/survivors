@@ -23,7 +23,9 @@ namespace Survivors
         private const float FireCooldownSeconds = 0.35f;
         private const float ProjectileDamage = 10f;
 
-        private Node3D _visualRoot;
+        private const float DeathAnimationSeconds = 1.2f;
+
+        private SurvivorRig _rig;
 
         private float _dodgeTimeRemaining = 0f;
         private float _dodgeCooldownRemaining = 0f;
@@ -49,25 +51,9 @@ namespace Survivors
             };
             AddChild(collisionShape);
 
-            // Grey-box visuals -- art direction (GDD section 12) is still open.
-            _visualRoot = new Node3D();
-            AddChild(_visualRoot);
-
-            var mesh = new MeshInstance3D
-            {
-                Mesh = new CapsuleMesh { Radius = 0.4f, Height = 1.6f },
-                Position = new Vector3(0, 0.8f, 0),
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.2f, 0.45f, 0.85f) }
-            };
-            _visualRoot.AddChild(mesh);
-
-            var aimIndicator = new MeshInstance3D
-            {
-                Mesh = new BoxMesh { Size = new Vector3(0.15f, 0.15f, 0.6f) },
-                Position = new Vector3(0, 0.9f, -0.6f),
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.9f, 0.9f, 0.2f) }
-            };
-            _visualRoot.AddChild(aimIndicator);
+            _rig = new SurvivorRig();
+            AddChild(_rig);
+            UpgradeManager.Instance.UpgradeApplied += OnUpgradeApplied;
 
             // Fixed-offset top-down-ish chase camera. This node never rotates
             // (see _PhysicsProcess), so the camera keeps a constant world
@@ -75,11 +61,17 @@ namespace Survivors
             // stable top-down feel without a dedicated camera rig.
             var camera = new Camera3D
             {
-                Position = new Vector3(0, 11f, 7f)
+                Position = new Vector3(0, 11f, 7f),
+                Fov = 55f
             };
             AddChild(camera);
             camera.LookAt(GlobalPosition, Vector3.Up);
             camera.MakeCurrent();
+        }
+
+        public override void _ExitTree()
+        {
+            UpgradeManager.Instance.UpgradeApplied -= OnUpgradeApplied;
         }
 
         public override void _Input(InputEvent @event)
@@ -126,6 +118,7 @@ namespace Survivors
             }
 
             MoveAndSlide();
+            _rig.Velocity = Velocity;
 
             if (Input.IsMouseButtonPressed(MouseButton.Left) && _fireCooldownRemaining <= 0f)
             {
@@ -136,6 +129,7 @@ namespace Survivors
         public void ApplyContactDamage(float amount)
         {
             if (_invulnerable || IsDead) return;
+            _rig.PlayHit();
             Stats.TakeDamage(amount);
         }
 
@@ -164,6 +158,8 @@ namespace Survivors
             _dodgeTimeRemaining = DodgeDurationSeconds;
             _dodgeCooldownRemaining = Stats.DodgeCooldownSeconds;
             _invulnerable = true;
+            _rig.PlayDodge(_dodgeDirection);
+            Effects.Dodge(GetParent<Node3D>(), GlobalPosition);
         }
 
         private void HandleAiming()
@@ -186,7 +182,7 @@ namespace Survivors
             if (aimVector.LengthSquared() <= 0.0001f) return;
 
             _aimDirection = aimVector.Normalized();
-            _visualRoot.LookAt(_visualRoot.GlobalPosition + _aimDirection, Vector3.Up);
+            _rig.LookAt(_rig.GlobalPosition + _aimDirection, Vector3.Up);
         }
 
         private void Fire()
@@ -196,11 +192,15 @@ namespace Survivors
             var projectile = new Projectile
             {
                 Direction = _aimDirection,
-                Damage = ProjectileDamage * Stats.DamageMultiplier
+                Damage = ProjectileDamage * Stats.DamageMultiplier,
+                Power = Stats.DamageMultiplier
             };
             GetParent().AddChild(projectile);
             // GlobalPosition only works once the node is in the scene tree.
             projectile.GlobalPosition = GlobalPosition + _aimDirection * 0.6f + new Vector3(0, 0.9f, 0);
+
+            _rig.PlayShoot();
+            Effects.MuzzleFlash(GetParent<Node3D>(), _rig.MuzzlePosition);
         }
 
         private Vector2 GetMoveInput()
@@ -218,7 +218,16 @@ namespace Survivors
         private void OnDied()
         {
             IsDead = true;
-            RoundManager.Instance?.PlayerWiped();
+            _rig.PlayDeath(removeCorpse: false);
+            // Let the fall play out before the round ends and the arena is torn down.
+            GetTree().CreateTimer(DeathAnimationSeconds, processAlways: false).Timeout += () =>
+            {
+                // The round timer may have ended this run already; never end the next one.
+                if (IsInstanceValid(this) && IsInsideTree()) RoundManager.Instance?.PlayerWiped();
+            };
         }
+
+        private void OnUpgradeApplied(string upgradeId) =>
+            Effects.Upgrade(GetParent<Node3D>(), GlobalPosition, upgradeId);
     }
 }

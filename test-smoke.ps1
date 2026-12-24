@@ -4,7 +4,7 @@
     Automates the two manual steps used to find and fix the last two issues:
     (1) does the C# project compile, and (2) does Godot boot the main scene
     headless for a few frames without printing any ERROR: lines. Then
-    (3) starts a run and fires a few shots (Tests/smoke_fire.gd), and
+    (3) starts a run and plays through its main moments (Tests/smoke_play.gd), and
     (4) checks progress survives a restart (Tests/smoke_save.gd).
 
 .DESCRIPTION
@@ -75,13 +75,13 @@ function Invoke-GodotCheck([string]$Name, [string[]]$GodotArgs) {
 
 Invoke-GodotCheck "SMOKE TEST" @("--quit-after", "$QuitAfterFrames")
 
-Write-Host "`n== 3/4: Godot headless shooting test ==" -ForegroundColor Cyan
-Invoke-GodotCheck "SHOOTING TEST" @("--script", "res://Tests/smoke_fire.gd")
+Write-Host "`n== 3/4: Godot headless gameplay test ==" -ForegroundColor Cyan
+Invoke-GodotCheck "GAMEPLAY TEST" @("--script", "res://Tests/smoke_play.gd", "--", "--save-file=user://smoke-play.json")
 
 Write-Host "`n== 4/4: Godot headless save test ==" -ForegroundColor Cyan
 $saveArgs = @("--script", "res://Tests/smoke_save.gd", "--", "--save-file=user://smoke-save.json", "--round-seconds=2")
 Invoke-GodotCheck "SAVE TEST (play)" ($saveArgs + "--phase=play")
 Invoke-GodotCheck "SAVE TEST (reload)" ($saveArgs + "--phase=reload")
 
-Write-Host "`nSMOKE TEST PASSED -- built cleanly, ran $QuitAfterFrames frames headless, fired shots, and kept a save across a restart with no errors." -ForegroundColor Green
+Write-Host "`nSMOKE TEST PASSED -- built cleanly, ran $QuitAfterFrames frames headless, played a short run, and kept a save across a restart with no errors." -ForegroundColor Green
 exit 0
