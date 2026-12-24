@@ -23,7 +23,12 @@ namespace Survivors
         private ZombieRig _rig;
         private const float Gravity = 20f;
 
+        private const float ReachDistance = 1.2f;
+
         public Node3D Target;
+
+        /// <summary>Routes around obstacles towards the target; without it, enemies walk straight.</summary>
+        public FlowField Paths;
 
         public override void _Ready()
         {
@@ -56,7 +61,7 @@ namespace Survivors
                 toTarget.Y = 0;
                 if (toTarget.LengthSquared() > 0.01f)
                 {
-                    Vector3 dir = toTarget.Normalized();
+                    Vector3 dir = WalkDirection(toTarget);
                     Velocity = new Vector3(dir.X * MoveSpeed, Velocity.Y, dir.Z * MoveSpeed);
                     float facing = Mathf.Atan2(-dir.X, -dir.Z);
                     _rig.Rotation = new Vector3(0, Mathf.LerpAngle(_rig.Rotation.Y, facing, Mathf.Min(1f, dt * 8f)), 0);
@@ -85,6 +90,17 @@ namespace Survivors
                     _damageTickRemaining = ContactDamageIntervalSeconds;
                 }
             }
+        }
+
+        private Vector3 WalkDirection(Vector3 toTarget)
+        {
+            Vector3 from = GlobalPosition, to = from + toTarget;
+            if (Paths != null && toTarget.Length() > ReachDistance && !Paths.HasClearLine(from.X, from.Z, to.X, to.Z))
+            {
+                var (x, z) = Paths.Direction(from.X, from.Z);
+                if (x != 0f || z != 0f) return new Vector3(x, 0, z);
+            }
+            return toTarget.Normalized();
         }
 
         public void TakeDamage(float amount)
