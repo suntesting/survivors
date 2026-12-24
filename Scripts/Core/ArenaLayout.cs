@@ -37,8 +37,8 @@ namespace Survivors
         /// <summary>Height that bullets fly at.</summary>
         public const float ShotHeight = 0.9f;
 
-        /// <summary>Clearance kept around props when finding paths: a little over a character's radius.</summary>
-        public const float WalkMargin = 0.45f;
+        /// <summary>Clearance kept around props when finding paths: a little over a walker's radius, or a brute's with room for the grid.</summary>
+        public const float WalkMargin = 0.45f, WideWalkMargin = 0.95f;
 
         public static readonly IReadOnlyList<Prop> Props = new Prop[]
         {
@@ -85,11 +85,11 @@ namespace Survivors
             _ => (2.2f, 0.65f, 1.8f) // Rubble
         };
 
-        public static FlowField BuildFlowField()
+        public static FlowField BuildFlowField(float margin = WalkMargin)
         {
             var field = new FlowField(HalfSize);
             // The surrounding wall: keep walkers a body's width inside it.
-            const float edge = HalfSize - WalkMargin;
+            float edge = HalfSize - margin;
             field.Block(-HalfSize, -HalfSize, HalfSize, -edge, 0f);
             field.Block(-HalfSize, edge, HalfSize, HalfSize, 0f);
             field.Block(-HalfSize, -HalfSize, -edge, HalfSize, 0f);
@@ -97,7 +97,7 @@ namespace Survivors
             foreach (var prop in Props)
             {
                 field.Block(prop.X - prop.SizeX / 2f, prop.Z - prop.SizeZ / 2f,
-                    prop.X + prop.SizeX / 2f, prop.Z + prop.SizeZ / 2f, WalkMargin);
+                    prop.X + prop.SizeX / 2f, prop.Z + prop.SizeZ / 2f, margin);
             }
             return field;
         }

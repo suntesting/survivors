@@ -56,6 +56,16 @@ namespace Survivors.Tests
             Assert.True(field.DistanceFrom(-5f, 0f) < 15f);
         }
 
+        [Fact]
+        public void TargetInATightGap_StillMovesTheField()
+        {
+            var field = new FlowField(10f);
+            field.Block(2f, -4f, 8f, 4f, 0f);
+            field.SetTarget(-8f, 0f);
+            field.SetTarget(5.6f, 0f); // no open ground within a metre
+            Assert.True(field.DistanceFrom(9f, 0f) < 8f, "still leads to the old target");
+        }
+
         private static float Distance(float ax, float az, float bx, float bz) =>
             MathF.Sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
     }

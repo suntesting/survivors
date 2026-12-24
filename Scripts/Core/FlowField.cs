@@ -56,7 +56,10 @@ namespace Survivors
         /// <summary>Points the field at a new target. Does nothing while the target stays in the same cell.</summary>
         public void SetTarget(float x, float z)
         {
-            int cell = NearestFree(x, z);
+            // The target may stand in a gap too tight for these walkers, so look
+            // as far as it takes: stale directions would lead to its old position.
+            int cell = -1;
+            for (int reach = 2; cell < 0 && reach <= _size; reach *= 2) cell = NearestFree(x, z, reach);
             if (cell < 0 || cell == _targetCell) return;
             _targetCell = cell;
 
@@ -77,11 +80,11 @@ namespace Survivors
             }
         }
 
-        /// <summary>Unit direction to walk from here to reach the target, or (0, 0) if there's no route.</summary>
+        /// <summary>Unit direction to walk from here to reach the target, or (0, 0) if there's no route or it has arrived.</summary>
         public (float X, float Z) Direction(float x, float z)
         {
             int cell = NearestFree(x, z);
-            if (cell < 0 || float.IsPositiveInfinity(_distance[cell])) return (0f, 0f);
+            if (cell < 0 || cell == _targetCell || float.IsPositiveInfinity(_distance[cell])) return (0f, 0f);
 
             // Look a few cells ahead for a smoother path than cell-to-cell steps.
             // Only where the way is straight, or walkers would clip corners.
@@ -132,16 +135,16 @@ namespace Survivors
             }
         }
 
-        /// <summary>The cell here, or the closest free one within a metre: bodies can press into a blocked margin.</summary>
-        private int NearestFree(float x, float z)
+        /// <summary>The cell here, or the closest free one within reach (in cells): bodies can press into a blocked margin.</summary>
+        private int NearestFree(float x, float z, int reach = 2)
         {
             int best = -1;
             float bestDistance = float.PositiveInfinity;
             int column = (int)MathF.Floor((x + _halfSize) / CellSize), row = (int)MathF.Floor((z + _halfSize) / CellSize);
             if (IsFreeCell(column, row)) return row * _size + column;
-            for (int r = row - 2; r <= row + 2; r++)
+            for (int r = row - reach; r <= row + reach; r++)
             {
-                for (int c = column - 2; c <= column + 2; c++)
+                for (int c = column - reach; c <= column + reach; c++)
                 {
                     if (!IsFreeCell(c, r)) continue;
                     var (cx, cz) = Center(r * _size + c);

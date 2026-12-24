@@ -4,20 +4,18 @@ using System.Collections.Generic;
 namespace Survivors
 {
     /// <summary>
-    /// Base enemy: chases its target, deals contact damage, has HP, and grants
-    /// shared party XP on death (GDD sections 3 and 8). Alpha ships one concrete
-    /// enemy (ZombieBasic); more enemy types plug in later by subclassing this
-    /// and/or tuning the exported stats. Built via code, no .tscn -- see
+    /// Every enemy: chases its target, deals contact damage, has HP, and grants
+    /// shared party XP on death (GDD sections 3 and 8). Kind picks
+    /// its numbers from EnemyData and its model from ZombieRig.Create. Built via code, no .tscn -- see
     /// PlayerController.cs for why.
     /// </summary>
     public partial class EnemyBase : CharacterBody3D
     {
-        [Export] public float MaxHealth = 30f;
-        [Export] public float MoveSpeed = 3.2f;
-        [Export] public float ContactDamage = 10f;
-        [Export] public float ContactDamageIntervalSeconds = 1.0f;
-        [Export] public int XPReward = 5;
+        // Filled in from EnemyData when it enters the scene.
+        public float MoveSpeed { get; set; }
+        public int XPReward { get; private set; }
 
+        private EnemyStats _stats;
         protected float CurrentHealth;
         private float _damageTickRemaining = 0f;
         private bool _isDead = false;
@@ -25,6 +23,10 @@ namespace Survivors
         private const float Gravity = 20f;
 
         private const float ReachDistance = 1.2f;
+
+        /// <summary>Decides the stats and the model. Set before adding to the scene.</summary>
+        public EnemyKind Kind = EnemyKind.Walker;
+
         private const float PushFriction = 28f;
         private const string Group = "enemies";
 
@@ -39,9 +41,13 @@ namespace Survivors
 
         public override void _Ready()
         {
-            CurrentHealth = MaxHealth;
+            _stats = EnemyData.Of(Kind);
+            CurrentHealth = _stats.MaxHealth;
+            MoveSpeed = _stats.MoveSpeed;
+            XPReward = _stats.XPReward;
             AddToGroup(Group);
 
+            WallMinSlideAngle = 0f; // always slide along cover; the default sticks when meeting it head-on
             SetCollisionLayerValue(1, false); // on by default, but layer 1 is the world: it blocks shots and sight
             SetCollisionLayerValue(3, true); // enemies live on layer 3
             SetCollisionMaskValue(1, true);  // world/ground
@@ -50,12 +56,12 @@ namespace Survivors
 
             var collisionShape = new CollisionShape3D
             {
-                Shape = new CapsuleShape3D { Radius = 0.4f, Height = 1.6f },
-                Position = new Vector3(0, 0.8f, 0)
+                Shape = new CapsuleShape3D { Radius = _stats.Radius, Height = _stats.Height },
+                Position = new Vector3(0, _stats.Height / 2f, 0)
             };
             AddChild(collisionShape);
 
-            _rig = new ZombieRig();
+            _rig = ZombieRig.Create(Kind);
             AddChild(_rig);
         }
 
@@ -80,7 +86,7 @@ namespace Survivors
         }
 
         /// <summary>Shove with this velocity, which then dies away.</summary>
-        public void Push(Vector3 velocity) => _push = velocity;
+        public void Push(Vector3 velocity) => _push = velocity * _stats.PushFactor;
 
         public override void _PhysicsProcess(double delta)
         {
@@ -123,9 +129,10 @@ namespace Survivors
                 var collision = GetSlideCollision(i);
                 if (collision.GetCollider() is PlayerController player && _damageTickRemaining <= 0f)
                 {
-                    player.ApplyContactDamage(ContactDamage);
+                    player.ApplyContactDamage(_stats.ContactDamage);
                     _rig.PlayAttack();
-                    _damageTickRemaining = ContactDamageIntervalSeconds;
+                    if (Kind == EnemyKind.Brute) Effects.Slam(GetParent<Node3D>(), player.GlobalPosition);
+                    _damageTickRemaining = _stats.AttackInterval;
                 }
             }
         }

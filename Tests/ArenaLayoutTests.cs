@@ -32,10 +32,12 @@ namespace Survivors.Tests
             }
         }
 
-        [Fact]
-        public void EveryOpenSpot_CanReachThePlayer()
+        [Theory]
+        [InlineData(ArenaLayout.WalkMargin)]
+        [InlineData(ArenaLayout.WideWalkMargin)] // brutes need wider gaps
+        public void EveryOpenSpot_CanReachThePlayer(float margin)
         {
-            var field = ArenaLayout.BuildFlowField();
+            var field = ArenaLayout.BuildFlowField(margin);
             field.SetTarget(0f, 0f);
             int open = 0;
             for (float x = -23.75f; x < 24f; x += 0.5f)
@@ -47,7 +49,7 @@ namespace Survivors.Tests
                     Assert.False(float.IsPositiveInfinity(field.DistanceFrom(x, z)), $"{x}, {z} is sealed off");
                 }
             }
-            Assert.True(open > 6000, $"only {open} open cells: the arena is too cluttered");
+            Assert.True(open > 5000, $"only {open} open cells: the arena is too cluttered");
         }
 
         [Fact]

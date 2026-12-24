@@ -22,6 +22,7 @@ namespace Survivors
         private const float PathRefreshSeconds = 0.15f;
 
         private readonly FlowField _paths = ArenaLayout.BuildFlowField();
+        private readonly FlowField _widePaths = ArenaLayout.BuildFlowField(ArenaLayout.WideWalkMargin);
         private float _timeUntilNextSpawn;
         private float _timeUntilPathRefresh;
 
@@ -49,6 +50,7 @@ namespace Survivors
             if (_timeUntilPathRefresh > 0f || !IsInstanceValid(Target)) return;
             _timeUntilPathRefresh = PathRefreshSeconds;
             _paths.SetTarget(Target.GlobalPosition.X, Target.GlobalPosition.Z);
+            _widePaths.SetTarget(Target.GlobalPosition.X, Target.GlobalPosition.Z);
         }
 
         private float CurrentBaselineInterval()
@@ -58,29 +60,32 @@ namespace Survivors
             return Mathf.Lerp(BaselineStartIntervalSeconds, BaselineEndIntervalSeconds, roundFraction);
         }
 
-        private void SpawnOne()
+        private void SpawnOne() => Spawn(EnemyData.Pick(RoundManager.Instance.ElapsedFraction, GD.Randf()));
+
+        private void Spawn(EnemyKind kind)
         {
             if (Target == null) return;
+            FlowField paths = kind == EnemyKind.Brute ? _widePaths : _paths;
 
-            GetParent().AddChild(new ZombieBasic { Target = Target, Paths = _paths, Position = PickSpawnPoint() });
+            GetParent().AddChild(new EnemyBase { Kind = kind, Target = Target, Paths = paths, Position = PickSpawnPoint(paths) });
         }
 
         /// <summary>An open spot at SpawnRadius from the player, or failing that anywhere open that isn't too close.</summary>
-        private Vector3 PickSpawnPoint()
+        private Vector3 PickSpawnPoint(FlowField paths)
         {
             Vector3 player = Target.GlobalPosition;
             for (int i = 0; i < 20; i++)
             {
                 float angle = GD.Randf() * Mathf.Tau;
                 float x = player.X + Mathf.Cos(angle) * SpawnRadius, z = player.Z + Mathf.Sin(angle) * SpawnRadius;
-                if (_paths.IsFree(x, z)) return new Vector3(x, 0, z);
+                if (paths.IsFree(x, z)) return new Vector3(x, 0, z);
             }
             while (true)
             {
                 float x = (float)GD.RandRange(-ArenaLayout.HalfSize, ArenaLayout.HalfSize);
                 float z = (float)GD.RandRange(-ArenaLayout.HalfSize, ArenaLayout.HalfSize);
                 bool farEnough = new Vector2(x - player.X, z - player.Z).Length() >= MinSpawnDistance;
-                if (farEnough && _paths.IsFree(x, z)) return new Vector3(x, 0, z);
+                if (farEnough && paths.IsFree(x, z)) return new Vector3(x, 0, z);
             }
         }
     }
