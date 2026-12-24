@@ -26,7 +26,7 @@ namespace Survivors
     {
         public static SaveManager Instance { get; private set; }
 
-        private const string SavePath = "user://save.json";
+        private static readonly string SavePath = DebugOptions.SaveFile ?? "user://save.json";
 
         [Signal] public delegate void SkillPointsChangedEventHandler(int available);
 

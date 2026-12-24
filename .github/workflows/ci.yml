@@ -92,3 +92,15 @@ jobs:
             echo "SHOOTING TEST FAILED (exit $STATUS) -- see the output above."
             exit 1
           fi
+
+      - name: Headless save test
+        run: |
+          set -e
+          for PHASE in play reload; do
+            OUTPUT=$("$GODOT_BIN" --path . --headless --script res://Tests/smoke_save.gd -- --save-file=user://smoke-save.json --round-seconds=2 --phase=$PHASE 2>&1) && STATUS=0 || STATUS=$?
+            echo "$OUTPUT"
+            if [ "$STATUS" -ne 0 ] || echo "$OUTPUT" | grep -q "ERROR:" || ! echo "$OUTPUT" | grep -qF "[smoke_save] OK"; then
+              echo "SAVE TEST FAILED in $PHASE (exit $STATUS) -- see the output above."
+              exit 1
+            fi
+          done

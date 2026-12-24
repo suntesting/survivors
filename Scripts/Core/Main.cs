@@ -69,6 +69,8 @@ namespace Survivors
             SkillTreeEffects.ApplyPersistentBonuses(_player.Stats, SaveManager.Instance);
 
             _player.Stats.HealthChanged += _hud.SetHealth;
+            // Show this run's starting health; the signal only fires on later changes.
+            _hud.SetHealth(_player.Stats.CurrentHealth, _player.Stats.MaxHealth);
 
             _spawner = new EnemySpawner { Target = _player };
             _arenaRoot.AddChild(_spawner);
