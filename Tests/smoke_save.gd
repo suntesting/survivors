@@ -44,6 +44,11 @@ func _play() -> String:
 		return "round did not end"
 	if save.AvailableSkillPoints != 5:
 		return "expected 5 skill points from 50 XP, got %d" % save.AvailableSkillPoints
+	var text := main.find_children("*", "Label", true, false).filter(
+		func(l): return l.is_visible_in_tree()).map(func(l): return l.text)
+	if not text.has("You survived!") or not text.has("+5 (5 to spend)"):
+		return "the summary does not show a win worth 5 skill points: %s" % [text]
+	_press(main, "Continue")
 	_press(main, "+") # first node in the list is Vitality
 	return _check(save)
 

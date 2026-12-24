@@ -27,6 +27,7 @@
     <Compile Include="../Scripts/Core/AbilityData.cs" LinkBase="GameLogic" />
     <Compile Include="../Scripts/Core/EnemyData.cs" LinkBase="GameLogic" />
     <Compile Include="../Scripts/Core/SkillUpgrades.cs" LinkBase="GameLogic" />
+    <Compile Include="../Scripts/Core/RoundRecord.cs" LinkBase="GameLogic" />
     <Compile Include="../Scripts/Audio/SoundSynth.cs" LinkBase="GameLogic" />
   </ItemGroup>
 

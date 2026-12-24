@@ -21,6 +21,9 @@ namespace Survivors
         public float ElapsedSeconds { get; private set; } = 0f;
         public float RoundLengthSeconds { get; private set; } = 1200f;
 
+        /// <summary>Kills and upgrades of the current round, or the last one once it has ended.</summary>
+        public RoundRecord Record { get; private set; } = new();
+
         public float ElapsedFraction => RoundLengthSeconds > 0f
             ? Mathf.Clamp(ElapsedSeconds / RoundLengthSeconds, 0f, 1f)
             : 0f;
@@ -47,6 +50,7 @@ namespace Survivors
         {
             RoundLengthSeconds = DebugOptions.RoundSeconds ?? GameModeConfig.Instance.RoundLengthSeconds;
             ElapsedSeconds = 0f;
+            Record = new RoundRecord();
             IsRoundActive = true;
             XPManager.Instance?.ResetForNewRound();
             EmitSignal(SignalName.RoundStarted);

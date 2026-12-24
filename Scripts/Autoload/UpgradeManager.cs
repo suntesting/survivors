@@ -93,6 +93,7 @@ namespace Survivors
         private void Take(UpgradeDefinition upgrade)
         {
             upgrade.Apply(_playerStats);
+            RoundManager.Instance.Record.AddUpgrade(upgrade.DisplayName);
             EmitSignal(SignalName.UpgradeApplied, upgrade.Id);
         }
 

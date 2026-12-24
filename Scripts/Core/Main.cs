@@ -12,11 +12,11 @@ namespace Survivors
     /// Flow (GDD section 7 meta-progression loop): on launch, show the skill
     /// tree screen first so any banked points from a previous session can be
     /// spent before playing. "Start Run" builds a fresh arena (_arenaRoot) and
-    /// starts the round. When the round ends, the arena is torn down and the
-    /// skill tree screen is shown again -- so the between-rounds loop is just
-    /// "show skill tree -> start run -> round ends -> show skill tree" forever.
+    /// starts the round. When the round ends, the arena is torn down and a summary
+    /// is shown, which leads back to the skill tree screen -- so the loop is just
+    /// "skill tree -> start run -> round ends -> summary -> skill tree" forever.
     ///
-    /// _skillTreeUI / _hud / _upgradeUI persist for the whole session as direct
+    /// _skillTreeUI / _hud / _upgradeUI / _summaryUI persist for the whole session as direct
     /// children of Main; _arenaRoot (player, spawner, enemies, projectiles,
     /// ground, lighting) is created and QueueFree()'d fresh each run.
     /// </summary>
@@ -25,6 +25,7 @@ namespace Survivors
         private SkillTreeUI _skillTreeUI;
         private HUD _hud;
         private UpgradeChoiceUI _upgradeUI;
+        private RoundSummaryUI _summaryUI;
 
         private Node3D _arenaRoot;
         private Node3D _warmUpStage;
@@ -42,6 +43,9 @@ namespace Survivors
 
             _upgradeUI = new UpgradeChoiceUI();
             AddChild(_upgradeUI);
+
+            _summaryUI = new RoundSummaryUI();
+            AddChild(_summaryUI);
 
             RoundManager.Instance.RoundEnded += OnRoundEnded;
 
@@ -100,7 +104,6 @@ namespace Survivors
             GetTree().Paused = false; // defensive: don't let a mistimed pause carry into the skill tree screen
             UpgradeManager.Instance.StopForRoundEnd();
             GD.Print(won ? "[Main] Round WON -- timer reached the end." : "[Main] Round LOST -- party wiped.");
-            // TODO (post-alpha): a proper win/lose screen before returning to the skill tree (GDD section 9).
 
             _hud.Visible = false;
             Sfx.Play(won ? SoundId.RoundWon : SoundId.RoundLost);
@@ -110,7 +113,9 @@ namespace Survivors
             _player = null;
             _spawner = null;
 
-            _skillTreeUI.Open(StartRun);
+            // RoundManager has already banked the XP by now.
+            _summaryUI.Open(won, RoundManager.Instance, XPManager.Instance.SharedRoundXP,
+                SaveManager.Instance.AvailableSkillPoints, () => _skillTreeUI.Open(StartRun));
         }
 
         private static void BuildCollision(Node3D parent)

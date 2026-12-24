@@ -158,3 +158,8 @@ The grey-box capsules are replaced by low-poly characters built and animated in 
 - Each choice of three has at least one skill upgrade until all 22 ranks are taken. Stat upgrades never run out, so there are always three choices.
 - Upgrades last for the round. They apply to skills used afterwards, not to a turret or trap already on the ground.
 - To add one: add it to `SkillUpgrades.All`, add what it changes, and update `SKILL_RANKS` in `Tests/smoke_play.gd`.
+
+## Round summary (2026-12-24)
+
+- Every round now ends on `Scripts/UI/RoundSummaryUI.cs`: won or lost, time, kills by kind, XP and skill points earned, and upgrades taken. Continue leads to the skill tree.
+- `RoundManager.Record` (`Scripts/Core/RoundRecord.cs`) collects kills and upgrades, and starts afresh each round. Add new statistics there.

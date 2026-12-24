@@ -107,16 +107,53 @@ func _play() -> String:
 	if not problem.is_empty():
 		return problem
 
-	# Dying plays out for a moment, then returns to the skill tree.
+	# Dying plays out for a moment, then leads to the summary and the skill tree.
 	var round_manager := root.get_node("RoundManager")
 	_find("IsDead").Stats.TakeDamage(1e9)
 	await _wait(10)
 	if not round_manager.IsRoundActive:
 		return "the round ended before the death animation could play"
 	await _wait(120)
-	if round_manager.IsRoundActive or _visible_button("Start Run") == null:
-		return "dying did not return to the skill tree"
+	if round_manager.IsRoundActive or not _visible_text().has("You were overrun"):
+		return "dying did not show the round summary"
+	return _check_summary()
+
+
+func _check_summary() -> String:
+	var text := _visible_text()
+	var xp: int = root.get_node("XPManager").SharedRoundXP
+	if _value_of("XP earned", text) != str(xp):
+		return "the summary shows %s XP, expected %d" % [_value_of("XP earned", text), xp]
+	var by_kind := 0
+	for kind in ["Walkers", "Runners", "Brutes"]:
+		var kills := int(_value_of("    " + kind, text))
+		if kills < 1:
+			return "the summary shows no %s killed" % kind
+		by_kind += kills
+	if int(_value_of("Zombies killed", text)) != by_kind:
+		return "the kills by kind do not add up to the total"
+	if not text.any(func(t): return "Extra Turret x2" in t):
+		return "the summary does not list the upgrades taken"
+
+	var next := _visible_button("Continue")
+	if next == null or next.disabled:
+		return "the summary has no working Continue button"
+	next.pressed.emit()
+	if _visible_button("Start Run") == null or _visible_button("Continue") != null:
+		return "Continue did not lead to the skill tree"
 	return ""
+
+
+# The text of every visible label, in order.
+func _visible_text() -> Array:
+	return main.find_children("*", "Label", true, false).filter(
+		func(l): return l.is_visible_in_tree()).map(func(l): return l.text)
+
+
+# The label that comes after this one.
+func _value_of(name: String, text: Array) -> String:
+	var at := text.find(name)
+	return "" if at < 0 else text[at + 1]
 
 
 func _use_skills() -> String:
