@@ -15,6 +15,9 @@ namespace Survivors
         public float Damage = 10f;
         public float LifetimeSeconds = 2.5f;
 
+        /// <summary>The shooter's damage multiplier: stronger shots look bigger and hotter.</summary>
+        public float Power = 1f;
+
         private float _age = 0f;
 
         public override void _Ready()
@@ -28,9 +31,11 @@ namespace Survivors
 
             var mesh = new MeshInstance3D
             {
-                Mesh = new SphereMesh { Radius = 0.12f, Height = 0.24f },
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(1f, 0.85f, 0.2f) }
+                Mesh = LowPoly.TaperedBox(new Vector2(0.09f, 0.55f), new Vector2(0.06f, 0.45f), 0.09f),
+                MaterialOverride = LowPoly.Paint(PowerColor(), 2f),
+                Scale = Vector3.One * Mathf.Clamp(0.7f + 0.3f * Power, 1f, 2f)
             };
+            Rotation = new Vector3(0, Mathf.Atan2(-Direction.X, -Direction.Z), 0);
             AddChild(mesh);
 
             BodyEntered += OnBodyEntered;
@@ -47,10 +52,19 @@ namespace Survivors
             }
         }
 
+        // Stepped, so shots of similar power share one cached material.
+        private Color PowerColor() => Power switch
+        {
+            < 1.25f => new Color("ffd83a"),
+            < 1.75f => new Color("ff9a2e"),
+            _ => new Color("ff4f2e")
+        };
+
         private void OnBodyEntered(Node3D body)
         {
             if (body is EnemyBase enemy)
             {
+                Effects.BulletHit(GetParent<Node3D>(), GlobalPosition);
                 enemy.TakeDamage(Damage);
                 QueueFree();
             }
