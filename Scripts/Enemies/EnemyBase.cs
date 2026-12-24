@@ -27,9 +27,11 @@ namespace Survivors
         /// <summary>Decides the stats and the model. Set before adding to the scene.</summary>
         public EnemyKind Kind = EnemyKind.Walker;
 
+        private const float MinQuietSeconds = 5f, MaxQuietSeconds = 16f;
         private const float PushFriction = 28f;
         private const string Group = "enemies";
 
+        private float _untilNoise = (float)GD.RandRange(0.5, MaxQuietSeconds);
         private Vector3 _push = Vector3.Zero;
         private float _slowFactor = 1f;
         private float _slowRemaining = 0f;
@@ -92,6 +94,12 @@ namespace Survivors
         {
             float dt = (float)delta;
             _slowRemaining -= dt;
+            _untilNoise -= dt;
+            if (_untilNoise <= 0f)
+            {
+                _untilNoise = (float)GD.RandRange(MinQuietSeconds, MaxQuietSeconds);
+                Sfx.Play(Voice(Kind), GlobalPosition);
+            }
             _push = _push.MoveToward(Vector3.Zero, PushFriction * dt);
             float speed = _slowRemaining > 0f ? MoveSpeed * _slowFactor : MoveSpeed;
             if (_damageTickRemaining > 0f) _damageTickRemaining -= dt;
@@ -137,6 +145,13 @@ namespace Survivors
             }
         }
 
+        private static SoundId Voice(EnemyKind kind) => kind switch
+        {
+            EnemyKind.Runner => SoundId.Screech,
+            EnemyKind.Brute => SoundId.Roar,
+            _ => SoundId.Groan
+        };
+
         private Vector3 WalkDirection(Vector3 toTarget)
         {
             Vector3 from = GlobalPosition, to = from + toTarget;
@@ -169,7 +184,12 @@ namespace Survivors
             var arena = GetParent<Node3D>();
             _rig.Reparent(arena);
             _rig.PlayDeath(removeCorpse: true);
-            Effects.EnemyDeath(arena, GlobalPosition + Vector3.Up);
+            Effects.EnemyDeath(arena, GlobalPosition + Vector3.Up, Kind switch
+            {
+                EnemyKind.Runner => 1.35f,
+                EnemyKind.Brute => 0.65f,
+                _ => 1f
+            });
             QueueFree();
         }
     }

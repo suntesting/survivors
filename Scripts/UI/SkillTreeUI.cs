@@ -69,6 +69,7 @@ namespace Survivors
             _startButton = new Button { Text = "Start Run" };
             _startButton.Pressed += OnStartPressed;
             outer.AddChild(_startButton);
+            outer.AddChild(BuildVolumeRow());
 
             SaveManager.Instance.SkillPointsChanged += OnSkillPointsChanged;
             RefreshAll();
@@ -82,6 +83,30 @@ namespace Survivors
             _onStartRequested = onStartRequested;
             RefreshAll();
             Visible = true;
+        }
+
+        private static HBoxContainer BuildVolumeRow()
+        {
+            var row = new HBoxContainer();
+            row.AddChild(new Label { Text = "Volume (M mutes)" });
+            var slider = new HSlider
+            {
+                MinValue = 0,
+                MaxValue = 1,
+                Step = 0.05,
+                Value = Sfx.Volume,
+                CustomMinimumSize = new Vector2(220, 0),
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                FocusMode = Control.FocusModeEnum.None
+            };
+            slider.ValueChanged += value => Sfx.Volume = (float)value;
+            slider.DragEnded += _ =>
+            {
+                Sfx.Play(SoundId.Shot); // hear the new level
+                Sfx.SaveSettings();
+            };
+            row.AddChild(slider);
+            return row;
         }
 
         private void BuildNodeRows()
@@ -111,6 +136,7 @@ namespace Survivors
 
         private void OnAddPressed(string nodeId)
         {
+            Sfx.Play(SoundId.Click);
             SaveManager.Instance.TrySpendPoint(nodeId);
             // SkillPointsChanged fires on success and drives RefreshAll(); a failed
             // spend (can't afford / already maxed) is a silent no-op for now.
@@ -139,6 +165,7 @@ namespace Survivors
 
         private void OnStartPressed()
         {
+            Sfx.Play(SoundId.Click);
             Visible = false;
             _onStartRequested?.Invoke();
         }

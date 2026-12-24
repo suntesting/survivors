@@ -144,6 +144,7 @@ namespace Survivors
         {
             if (_invulnerable || IsDead) return;
             _rig.PlayHit();
+            Sfx.Play(SoundId.PlayerHurt, GlobalPosition);
             Stats.TakeDamage(amount);
         }
 
@@ -215,6 +216,7 @@ namespace Survivors
 
             _rig.PlayShoot();
             Effects.MuzzleFlash(GetParent<Node3D>(), _rig.MuzzlePosition);
+            Sfx.Play(SoundId.Shot, _rig.MuzzlePosition);
         }
 
         private Vector2 GetMoveInput()
@@ -233,6 +235,7 @@ namespace Survivors
         {
             IsDead = true;
             _rig.PlayDeath(removeCorpse: false);
+            Sfx.Play(SoundId.PlayerDeath, GlobalPosition);
             // Let the fall play out before the round ends and the arena is torn down.
             GetTree().CreateTimer(DeathAnimationSeconds, processAlways: false).Timeout += () =>
             {

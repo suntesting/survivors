@@ -22,6 +22,7 @@ GameModeConfig="*res://Scripts/Autoload/GameModeConfig.cs"
 XPManager="*res://Scripts/Autoload/XPManager.cs"
 RoundManager="*res://Scripts/Autoload/RoundManager.cs"
 UpgradeManager="*res://Scripts/Autoload/UpgradeManager.cs"
+Sfx="*res://Scripts/Audio/Sfx.cs"
 
 [dotnet]
 

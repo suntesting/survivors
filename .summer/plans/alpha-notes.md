@@ -142,3 +142,12 @@ The grey-box capsules are replaced by low-poly characters built and animated in 
 - Three kinds of enemy: **walker**, **runner** (fast, fragile) and **brute** (slow, tough, hits hard, barely moved by the shockwave). Stats and the spawn mix over a round are in `Scripts/Core/EnemyData.cs`. Runners start at 5% of the round and brutes at 12%.
 - To add a kind: add it to `EnemyKind` and `EnemyData`, extend `ZombieRig`, and return it from `ZombieRig.Create`. The animation lab picks it up by itself.
 - Brutes use their own flow field with wider margins. A margin must be at least the body radius plus 0.25 m (half a grid cell), or the enemy catches on corners.
+
+## Sound (2026-12-24)
+
+- All sounds are made in code at launch by `Scripts/Audio/SoundSynth.cs`; there are no audio files. `Scripts/Audio/Sfx.cs` (autoload) plays them: `Sfx.Play(SoundId.Shot, position)`, or without a position for menus.
+- Each sound's volume, minimum gap and overlap limit are in `Sfx.RuleFor`. `MixDecibels` moves the whole mix. A limiter on the master bus stops busy fights from distorting.
+- Volume and mute (M) are kept in `user://settings.cfg`. Runs with `--save-file` don't read or change it.
+- To listen to sounds one at a time, use "Play a sound..." in the animation lab.
+- To measure loudness, record the bus with `AudioEffectRecord`. The bus peak meter misses short sounds. Add `--audio-driver Dummy` to test silently.
+- No music yet.
