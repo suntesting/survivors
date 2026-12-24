@@ -45,7 +45,7 @@ namespace Survivors
 
         public void StartRound()
         {
-            RoundLengthSeconds = GameModeConfig.Instance.RoundLengthSeconds;
+            RoundLengthSeconds = DebugOptions.RoundSeconds ?? GameModeConfig.Instance.RoundLengthSeconds;
             ElapsedSeconds = 0f;
             IsRoundActive = true;
             XPManager.Instance?.ResetForNewRound();
