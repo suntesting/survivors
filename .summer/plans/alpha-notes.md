@@ -130,3 +130,9 @@ The grey-box capsules are replaced by low-poly characters built and animated in 
 - **Low cover** (sandbags, barriers, planters, rubble) stops zombies but can be fired over. **Tall cover** (cars, containers, crates, dumpsters, walls) also stops shots.
 - `Scripts/Core/FlowField.cs` guides the whole horde around obstacles with one shared search from the player.
 - **Don't use real-time lamp lights (`OmniLight3D`).** They repeatedly crashed the graphics driver on an Intel HD 520 (Windows event 4101). `LowPoly.SoftDisc` paints the lamp glow instead.
+
+## Deployable skills (2026-12-24)
+
+- **Q: turret**, **E: spike trap**, **R: shockwave**. Every balance number is in `Scripts/Core/AbilityData.cs`; the skills themselves are in `Scripts/Abilities/`. All damage scales with the player's damage upgrades.
+- To add a skill that sits on the ground, extend `Deployable`, add it to `AbilityData.All`, and create it in `PlayerAbilities.Use`. The ability bar picks it up by itself.
+- **New kinds of material need warming up.** The first use of a material can freeze the game for over a second on older graphics drivers. Use `LowPoly.BlockMaterial` where possible, and add anything new to `Effects.WarmUp`, which runs behind the start screen.

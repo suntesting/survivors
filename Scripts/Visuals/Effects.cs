@@ -12,7 +12,7 @@ namespace Survivors
 
         public static void MuzzleFlash(Node3D parent, Vector3 position)
         {
-            var flash = Glow(parent, position, LowPoly.TaperedBox(new Vector2(0.34f, 0.34f), new Vector2(0.12f, 0.12f), 0.26f), new Color("ffe27a"));
+            var flash = Glow(parent, position, LowPoly.Single(new Vector2(0.34f, 0.34f), new Vector2(0.12f, 0.12f), 0.26f, Colors.White), new Color("ffe27a"));
             flash.RotateY(GD.Randf() * Mathf.Tau);
             FadeOut(flash, 0.09f, 0.5f);
         }
@@ -30,6 +30,46 @@ namespace Survivors
         {
             Burst(parent, position + Vector3.Up * 0.1f, Dust, 12, 2.5f, 0.14f, 0.45f, glow: 0f);
             Ring(parent, position, Dust, 1.1f, 0.3f);
+        }
+
+        /// <summary>A skill being put down or folding away.</summary>
+        public static void Deploy(Node3D parent, Vector3 position)
+        {
+            Ring(parent, position, new Color("ff9a2e"), 1.6f, 0.35f);
+            Burst(parent, position + Vector3.Up * 0.1f, Dust, 10, 3f, 0.12f, 0.4f, glow: 0f);
+        }
+
+        /// <summary>A blast wave that reaches the edge of its area of effect.</summary>
+        public static void Shockwave(Node3D parent, Vector3 position, float radius)
+        {
+            var color = new Color("7fd4ff");
+            Ring(parent, position, color, radius, 0.35f);
+            Ring(parent, position, Colors.White, radius * 0.75f, 0.35f, 0.06f);
+            Ring(parent, position + Vector3.Up * 0.5f, color, radius * 0.6f, 0.3f);
+            Burst(parent, position + Vector3.Up * 0.2f, Dust, 28, 9f, 0.16f, 0.55f, glow: 0f);
+            Shell(parent, position + Vector3.Up * 0.5f, color, radius * 0.45f);
+        }
+
+        /// <summary>
+        /// Draws every kind of effect once, tiny, in front of the given camera. The
+        /// first use of a material can stall old graphics drivers for over a second,
+        /// so do it behind the start screen and not in the middle of a fight.
+        /// </summary>
+        public static void WarmUp(Camera3D camera)
+        {
+            Vector3 ahead = camera.GlobalPosition - camera.GlobalBasis.Z * 40f;
+            var stage = camera.GetParent<Node3D>();
+            Ring(stage, ahead, Colors.White, 0.3f, 1f);
+            Shell(stage, ahead, Colors.White, 0.1f);
+            MuzzleFlash(stage, ahead);
+            Burst(stage, ahead, Dust, 2, 0.1f, 0.02f, 1f);
+            var shadow = LowPoly.BlobShadow(0.3f);
+            stage.AddChild(shadow);
+            shadow.GlobalPosition = ahead;
+            var zombie = new ZombieRig();
+            stage.AddChild(zombie);
+            zombie.GlobalPosition = ahead;
+            zombie.PlayHit(); // includes the white flash
         }
 
         /// <summary>A distinct effect for each upgrade id in UpgradeManager's pool.</summary>
@@ -67,7 +107,7 @@ namespace Survivors
             }
         }
 
-        private static void Burst(Node3D parent, Vector3 position, Color color, int count, float speed, float size, float seconds, float glow = 1.2f)
+        private static void Burst(Node3D parent, Vector3 position, Color color, int count, float speed, float size, float seconds, float glow = 0.5f)
         {
             var particles = Particles(parent, color, count, size, seconds, glow);
             particles.Explosiveness = 1f;
@@ -93,7 +133,7 @@ namespace Survivors
             Launch(particles, position);
         }
 
-        private static CpuParticles3D Particles(Node3D parent, Color color, int count, float size, float seconds, float glow = 1.2f)
+        private static CpuParticles3D Particles(Node3D parent, Color color, int count, float size, float seconds, float glow = 0.5f)
         {
             var shrink = new Curve();
             shrink.AddPoint(new Vector2(0, 1));
@@ -104,8 +144,8 @@ namespace Survivors
                 OneShot = true,
                 Amount = count,
                 Lifetime = seconds,
-                Mesh = LowPoly.TaperedBox(Vector2.One * size, Vector2.One * size * 0.6f, size),
-                MaterialOverride = LowPoly.Paint(color, glow),
+                Mesh = LowPoly.Single(Vector2.One * size, Vector2.One * size * 0.6f, size, color, glow),
+                MaterialOverride = LowPoly.BlockMaterial,
                 ScaleAmountCurve = shrink,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             };

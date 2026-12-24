@@ -15,6 +15,10 @@ namespace Survivors
     public partial class PlayerController : CharacterBody3D
     {
         public PlayerStats Stats { get; private set; }
+        public PlayerAbilities Abilities { get; private set; }
+
+        /// <summary>Unit vector along the ground towards the mouse.</summary>
+        public Vector3 AimDirection => _aimDirection;
         public bool IsDead { get; private set; } = false;
 
         private const float Gravity = 20f;
@@ -36,6 +40,7 @@ namespace Survivors
 
         public override void _Ready()
         {
+            SetCollisionLayerValue(1, false); // on by default, but layer 1 is the world: it blocks shots and sight
             SetCollisionLayerValue(2, true); // player lives on layer 2
             SetCollisionMaskValue(1, true);  // collide with world/ground
             SetCollisionMaskValue(3, true);  // collide with enemies
@@ -43,6 +48,9 @@ namespace Survivors
             Stats = new PlayerStats();
             AddChild(Stats);
             Stats.Died += OnDied;
+
+            Abilities = new PlayerAbilities();
+            AddChild(Abilities);
 
             var collisionShape = new CollisionShape3D
             {
@@ -78,13 +86,19 @@ namespace Survivors
         {
             if (IsDead) return;
 
-            if (@event is InputEventKey keyEvent && keyEvent.Keycode == Key.Space && keyEvent.Pressed && !keyEvent.Echo)
+            if (@event is not InputEventKey { Pressed: true, Echo: false } keyEvent) return;
+
+            if (keyEvent.Keycode == Key.Space)
             {
                 Vector2 moveInput = GetMoveInput();
                 Vector3 direction = moveInput.LengthSquared() > 0.0001f
                     ? new Vector3(moveInput.X, 0, moveInput.Y).Normalized()
                     : _aimDirection;
                 TryStartDodge(direction);
+            }
+            else
+            {
+                Abilities.TryUse(keyEvent.Keycode);
             }
         }
 

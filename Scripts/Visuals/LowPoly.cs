@@ -32,6 +32,10 @@ void fragment() {
             }
         };
 
+        /// <summary>A single block, centred on its origin, for shots and particles.</summary>
+        public static ArrayMesh Single(Vector2 bottom, Vector2 top, float height, Color color, float glow = 0f) =>
+            Merge(new List<Block> { new(Vector3.Zero, bottom, top, height, color, glow) });
+
         /// <summary>Several blocks as a single mesh, shared between identical characters.</summary>
         public static ArrayMesh Merge(List<Block> blocks)
         {
@@ -48,20 +52,7 @@ void fragment() {
             return MergedMeshes[key] = st.Commit();
         }
 
-        private static readonly Dictionary<(Vector2, Vector2, float), ArrayMesh> Meshes = new();
-        private static readonly Dictionary<(Color, float), StandardMaterial3D> Materials = new();
         private static readonly Dictionary<Color, StandardMaterial3D> DiscMaterials = new();
-
-        /// <summary>A box, centred on its origin, whose top and bottom (width, depth) can differ.</summary>
-        public static ArrayMesh TaperedBox(Vector2 bottom, Vector2 top, float height)
-        {
-            if (Meshes.TryGetValue((bottom, top, height), out var cached)) return cached;
-
-            var st = new SurfaceTool();
-            st.Begin(Mesh.PrimitiveType.Triangles);
-            AddTaperedBox(st, Vector3.Zero, bottom, top, height);
-            return Meshes[(bottom, top, height)] = st.Commit();
-        }
 
         private static void AddTaperedBox(SurfaceTool st, Vector3 center, Vector2 bottom, Vector2 top, float height)
         {
@@ -77,19 +68,6 @@ void fragment() {
                 int next = (i + 1) % 4;
                 AddQuad(st, center, b[i], b[next], t[next], t[i]);
             }
-        }
-
-        public static StandardMaterial3D Paint(Color color, float glow = 0f)
-        {
-            if (Materials.TryGetValue((color, glow), out var cached)) return cached;
-            var material = new StandardMaterial3D { AlbedoColor = color, Roughness = 0.9f };
-            if (glow > 0f)
-            {
-                material.EmissionEnabled = true;
-                material.Emission = color;
-                material.EmissionEnergyMultiplier = glow;
-            }
-            return Materials[(color, glow)] = material;
         }
 
         /// <summary>A soft dark disc under a character: far cheaper than real-time shadows.</summary>

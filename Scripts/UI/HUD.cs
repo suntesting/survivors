@@ -8,6 +8,7 @@ namespace Survivors
         private Label _timerLabel;
         private Label _healthLabel;
         private Label _xpLabel;
+        private AbilityBar _abilityBar;
 
         public override void _Ready()
         {
@@ -34,6 +35,9 @@ namespace Survivors
             vbox.AddChild(_healthLabel);
             vbox.AddChild(_xpLabel);
 
+            _abilityBar = new AbilityBar();
+            AddChild(_abilityBar);
+
             RoundManager.Instance.TimeRemainingChanged += OnTimeRemainingChanged;
             XPManager.Instance.XPChanged += OnXPChanged;
         }
@@ -49,6 +53,8 @@ namespace Survivors
         {
             _xpLabel.Text = $"XP: {newTotal}";
         }
+
+        public void ShowAbilities(PlayerAbilities abilities) => _abilityBar.Show(abilities);
 
         public void SetHealth(float current, float max)
         {

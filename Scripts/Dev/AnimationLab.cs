@@ -62,6 +62,9 @@ namespace Survivors
                 Effects.EnemyDeath(this, _zombie.GlobalPosition + Vector3.Up);
             });
             Button("Stand up again", () => { _survivor.ResetPose(); _zombie.ResetPose(); });
+            Button("Skill: turret", () => AddChild(new Turret { Position = new Vector3(-0.2f, 0, 1.4f) }));
+            Button("Skill: spike trap", () => AddChild(new SpikeTrap { Position = new Vector3(-0.2f, 0, 1.4f) }));
+            Button("Skill: shockwave", () => Effects.Shockwave(this, _survivor.GlobalPosition, AbilityData.ShockwaveRadius));
             foreach (string id in UpgradeIds)
             {
                 Button("Upgrade: " + id, () => Effects.Upgrade(this, _survivor.GlobalPosition, id));

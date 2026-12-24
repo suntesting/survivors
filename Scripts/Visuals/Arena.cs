@@ -30,8 +30,9 @@ namespace Survivors
         {
             parent.AddChild(new MeshInstance3D
             {
-                Mesh = new PlaneMesh { Size = Vector2.One * halfSize * 2f },
-                MaterialOverride = LowPoly.Paint(new Color("4a5242"))
+                Mesh = LowPoly.Single(Vector2.One * halfSize * 2f, Vector2.One * halfSize * 2f, 0.1f, new Color("4a5242")),
+                MaterialOverride = LowPoly.BlockMaterial,
+                Position = new Vector3(0, -0.05f, 0)
             });
         }
     }
