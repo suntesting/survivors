@@ -86,7 +86,7 @@ jobs:
       - name: Headless gameplay test
         run: |
           set -e
-          OUTPUT=$("$GODOT_BIN" --path . --headless --script res://Tests/smoke_play.gd -- --save-file=user://smoke-play.json 2>&1) && STATUS=0 || STATUS=$?
+          OUTPUT=$("$GODOT_BIN" --path . --headless --fixed-fps 60 --script res://Tests/smoke_play.gd -- --save-file=user://smoke-play.json 2>&1) && STATUS=0 || STATUS=$?
           echo "$OUTPUT"
           if [ "$STATUS" -ne 0 ] || echo "$OUTPUT" | grep -q "ERROR:" || ! echo "$OUTPUT" | grep -qF "[smoke_play] OK"; then
             echo "GAMEPLAY TEST FAILED (exit $STATUS) -- see the output above."

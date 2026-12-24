@@ -32,8 +32,8 @@ namespace Survivors
 
             var mesh = new MeshInstance3D
             {
-                Mesh = LowPoly.TaperedBox(new Vector2(0.09f, 0.55f), new Vector2(0.06f, 0.45f), 0.09f),
-                MaterialOverride = LowPoly.Paint(PowerColor(), 2f),
+                Mesh = LowPoly.Single(new Vector2(0.09f, 0.55f), new Vector2(0.06f, 0.45f), 0.09f, PowerColor(), 0.8f),
+                MaterialOverride = LowPoly.BlockMaterial,
                 Scale = Vector3.One * Mathf.Clamp(0.7f + 0.3f * Power, 1f, 2f)
             };
             Rotation = new Vector3(0, Mathf.Atan2(-Direction.X, -Direction.Z), 0);
@@ -53,7 +53,7 @@ namespace Survivors
             }
         }
 
-        // Stepped, so shots of similar power share one cached material.
+        // Stepped, so shots of similar power share one cached mesh.
         private Color PowerColor() => Power switch
         {
             < 1.25f => new Color("ffd83a"),

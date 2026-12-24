@@ -1,4 +1,5 @@
 using Godot;
+using System.Collections.Generic;
 
 namespace Survivors
 {
@@ -24,6 +25,12 @@ namespace Survivors
         private const float Gravity = 20f;
 
         private const float ReachDistance = 1.2f;
+        private const float PushFriction = 28f;
+        private const string Group = "enemies";
+
+        private Vector3 _push = Vector3.Zero;
+        private float _slowFactor = 1f;
+        private float _slowRemaining = 0f;
 
         public Node3D Target;
 
@@ -33,7 +40,9 @@ namespace Survivors
         public override void _Ready()
         {
             CurrentHealth = MaxHealth;
+            AddToGroup(Group);
 
+            SetCollisionLayerValue(1, false); // on by default, but layer 1 is the world: it blocks shots and sight
             SetCollisionLayerValue(3, true); // enemies live on layer 3
             SetCollisionMaskValue(1, true);  // world/ground
             SetCollisionMaskValue(2, true);  // player
@@ -50,9 +59,35 @@ namespace Survivors
             AddChild(_rig);
         }
 
+        /// <summary>Every living enemy within a horizontal distance of a point.</summary>
+        public static List<EnemyBase> Within(Node context, Vector3 center, float radius)
+        {
+            var found = new List<EnemyBase>();
+            foreach (var node in context.GetTree().GetNodesInGroup(Group))
+            {
+                if (node is not EnemyBase enemy || enemy._isDead) continue;
+                Vector3 offset = enemy.GlobalPosition - center;
+                if (offset.X * offset.X + offset.Z * offset.Z <= radius * radius) found.Add(enemy);
+            }
+            return found;
+        }
+
+        /// <summary>Walk at a fraction of normal speed for a moment. Repeated calls refresh it.</summary>
+        public void Slow(float factor, float seconds)
+        {
+            _slowFactor = factor;
+            _slowRemaining = seconds;
+        }
+
+        /// <summary>Shove with this velocity, which then dies away.</summary>
+        public void Push(Vector3 velocity) => _push = velocity;
+
         public override void _PhysicsProcess(double delta)
         {
             float dt = (float)delta;
+            _slowRemaining -= dt;
+            _push = _push.MoveToward(Vector3.Zero, PushFriction * dt);
+            float speed = _slowRemaining > 0f ? MoveSpeed * _slowFactor : MoveSpeed;
             if (_damageTickRemaining > 0f) _damageTickRemaining -= dt;
 
             if (Target != null && IsInstanceValid(Target))
@@ -62,7 +97,7 @@ namespace Survivors
                 if (toTarget.LengthSquared() > 0.01f)
                 {
                     Vector3 dir = WalkDirection(toTarget);
-                    Velocity = new Vector3(dir.X * MoveSpeed, Velocity.Y, dir.Z * MoveSpeed);
+                    Velocity = new Vector3(dir.X * speed, Velocity.Y, dir.Z * speed);
                     float facing = Mathf.Atan2(-dir.X, -dir.Z);
                     _rig.Rotation = new Vector3(0, Mathf.LerpAngle(_rig.Rotation.Y, facing, Mathf.Min(1f, dt * 8f)), 0);
                 }
@@ -71,6 +106,9 @@ namespace Survivors
                     Velocity = new Vector3(0, Velocity.Y, 0);
                 }
             }
+
+            // While being shoved, an enemy can't walk.
+            if (_push != Vector3.Zero) Velocity = new Vector3(_push.X, Velocity.Y, _push.Z);
 
             if (!IsOnFloor())
             {

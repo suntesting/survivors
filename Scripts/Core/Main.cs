@@ -27,6 +27,7 @@ namespace Survivors
         private UpgradeChoiceUI _upgradeUI;
 
         private Node3D _arenaRoot;
+        private Node3D _warmUpStage;
         private PlayerController _player;
         private EnemySpawner _spawner;
 
@@ -45,10 +46,24 @@ namespace Survivors
             RoundManager.Instance.RoundEnded += OnRoundEnded;
 
             _skillTreeUI.Open(StartRun);
+            WarmUpGraphics();
+        }
+
+        /// <summary>Prepares the arena's graphics behind the start screen, so the first fight doesn't stutter.</summary>
+        private void WarmUpGraphics()
+        {
+            _warmUpStage = new Node3D();
+            AddChild(_warmUpStage);
+            Arena.AddLighting(_warmUpStage);
+            var camera = new Camera3D { Position = new Vector3(0, 30f, 0), RotationDegrees = new Vector3(-60f, 0, 0) };
+            _warmUpStage.AddChild(camera);
+            Effects.WarmUp(camera);
         }
 
         private void StartRun()
         {
+            _warmUpStage?.QueueFree();
+            _warmUpStage = null;
             _hud.Visible = true;
 
             _arenaRoot = new Node3D();
@@ -70,6 +85,8 @@ namespace Survivors
             _player.Stats.HealthChanged += _hud.SetHealth;
             // Show this run's starting health; the signal only fires on later changes.
             _hud.SetHealth(_player.Stats.CurrentHealth, _player.Stats.MaxHealth);
+
+            _hud.ShowAbilities(_player.Abilities);
 
             _spawner = new EnemySpawner { Target = _player };
             _arenaRoot.AddChild(_spawner);

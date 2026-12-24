@@ -1,7 +1,8 @@
 # In-engine check of a run's main moments: shooting, killing, taking an upgrade,
-# dodging and dying. Run headless by test-smoke.ps1 and CI, which also fail on
+# dodging, using each skill and dying. Run headless by test-smoke.ps1 and CI, which also fail on
 # any ERROR: output, so broken models, animations and effects show up here too:
-#   godot --path . --headless --script res://Tests/smoke_play.gd -- --save-file=user://smoke-play.json
+# --fixed-fps lets it run faster than real time.
+#   godot --path . --headless --fixed-fps 60 --script res://Tests/smoke_play.gd -- --save-file=user://smoke-play.json
 extends SceneTree
 
 const SAVE_FILE := "user://smoke-play.json"
@@ -75,15 +76,18 @@ func _play() -> String:
 	if paused:
 		return "still paused after choosing an upgrade"
 
-	var space := InputEventKey.new()
-	space.keycode = KEY_SPACE
-	space.pressed = true
-	Input.parse_input_event(space)
+	_tap(KEY_SPACE)
 	await _wait(30)
+
+	click.pressed = false
+	Input.parse_input_event(click)
+	var problem := await _use_skills()
+	if not problem.is_empty():
+		return problem
 
 	# Dying plays out for a moment, then returns to the skill tree.
 	var round_manager := root.get_node("RoundManager")
-	_find("IsDead").Stats.TakeDamage(99999.0)
+	_find("IsDead").Stats.TakeDamage(1e9)
 	await _wait(10)
 	if not round_manager.IsRoundActive:
 		return "the round ended before the death animation could play"
@@ -91,6 +95,68 @@ func _play() -> String:
 	if round_manager.IsRoundActive or _visible_button("Start Run") == null:
 		return "dying did not return to the skill tree"
 	return ""
+
+
+func _use_skills() -> String:
+	var player := _find("IsDead")
+	player.Stats.IncreaseMaxHealth(100000.0)
+	_find("SpawnRadius").set_process(false) # only this test's own zombies
+
+	var zombie := await _spawn_zombie(player.global_position + Vector3(2, 0, 0))
+	_tap(KEY_R)
+	await _wait(15)
+	if player.Abilities.CooldownRemaining(2) <= 0.0:
+		return "the shockwave did not start its cooldown"
+	if zombie.global_position.distance_to(player.global_position) < 3.0:
+		return "the shockwave did not push the zombie away"
+
+	_tap(KEY_E)
+	await _wait(30)
+	var trap := _find_script("SpikeTrap")
+	if trap == null:
+		return "no spike trap was placed"
+	zombie.MoveSpeed = 0.0
+	zombie.global_position = trap.global_position
+	await _wait(180)
+	if is_instance_valid(zombie):
+		return "the spike trap did not kill a zombie standing on it"
+
+	_tap(KEY_Q)
+	await _wait(30)
+	var turret := _find_script("Turret")
+	if turret == null:
+		return "no turret was placed"
+	zombie = await _spawn_zombie(turret.global_position + Vector3(3, 0, 0))
+	zombie.MoveSpeed = 0.0
+	await _wait(240)
+	if turret.ShotsFired == 0 or is_instance_valid(zombie):
+		return "the turret fired %d shots and did not kill the zombie" % turret.ShotsFired
+	return ""
+
+
+func _spawn_zombie(at: Vector3) -> Node:
+	for old in main.get_tree().get_nodes_in_group("enemies"):
+		old.free()
+	_find("SpawnRadius").SpawnOne()
+	var zombie := _find("XPReward")
+	zombie.global_position = at
+	await physics_frame
+	return zombie
+
+
+func _tap(key: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.pressed = pressed
+		Input.parse_input_event(event)
+
+
+func _find_script(name: String) -> Node:
+	for node in main.find_children("*", "Node3D", true, false):
+		if node.get_script() != null and node.get_script().resource_path.ends_with("/" + name + ".cs"):
+			return node
+	return null
 
 
 func _wait(frames: int) -> void:

@@ -76,7 +76,7 @@ function Invoke-GodotCheck([string]$Name, [string[]]$GodotArgs) {
 Invoke-GodotCheck "SMOKE TEST" @("--quit-after", "$QuitAfterFrames")
 
 Write-Host "`n== 3/4: Godot headless gameplay test ==" -ForegroundColor Cyan
-Invoke-GodotCheck "GAMEPLAY TEST" @("--script", "res://Tests/smoke_play.gd", "--", "--save-file=user://smoke-play.json")
+Invoke-GodotCheck "GAMEPLAY TEST" @("--fixed-fps", "60", "--script", "res://Tests/smoke_play.gd", "--", "--save-file=user://smoke-play.json")
 
 Write-Host "`n== 4/4: Godot headless save test ==" -ForegroundColor Cyan
 $saveArgs = @("--script", "res://Tests/smoke_save.gd", "--", "--save-file=user://smoke-save.json", "--round-seconds=2")
