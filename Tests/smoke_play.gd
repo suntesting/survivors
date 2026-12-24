@@ -7,6 +7,8 @@ extends SceneTree
 
 const SAVE_FILE := "user://smoke-play.json"
 const SHOTS_WANTED := 3
+const SOUNDS_WANTED := ["Click", "Shot", "TurretShot", "EnemyHit", "EnemyDeath", "HeavyStep", "Slam",
+	"PlayerHurt", "PlayerDeath", "Dodge", "Deploy", "SpikeStab", "Shockwave", "UpgradeOffer", "UpgradeTaken", "RoundLost"]
 
 var main: Node
 
@@ -22,8 +24,14 @@ func _run() -> void:
 	await process_frame
 	main = load("res://Main.tscn").instantiate()
 	root.add_child(main)
-	await process_frame
+	var sfx := root.get_node("Sfx")
+	while not sfx.IsReady:
+		await process_frame
 	var problem := await _play()
+	if problem.is_empty():
+		for sound in SOUNDS_WANTED:
+			if sfx.TimesPlayed(sound) == 0:
+				problem = "never heard the %s sound" % sound
 	DirAccess.remove_absolute(SAVE_FILE)
 	_finish(problem)
 
@@ -146,7 +154,7 @@ func _meet_enemies() -> String:
 	var xp := root.get_node("XPManager")
 	var kinds := {"walker": [0, 5], "runner": [1, 6], "brute": [2, 30]}
 	for name: String in kinds:
-		var enemy := await _spawn_zombie(player.global_position + Vector3(0, 0, 3), kinds[name][0])
+		var enemy := await _spawn_zombie(player.global_position + Vector3(0, 0, 4.5), kinds[name][0])
 		var health: float = player.Stats.CurrentHealth
 		await _wait(150)
 		if not is_instance_valid(enemy):

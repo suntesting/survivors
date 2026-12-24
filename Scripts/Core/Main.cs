@@ -103,6 +103,7 @@ namespace Survivors
             // TODO (post-alpha): a proper win/lose screen before returning to the skill tree (GDD section 9).
 
             _hud.Visible = false;
+            Sfx.Play(won ? SoundId.RoundWon : SoundId.RoundLost);
 
             _arenaRoot?.QueueFree();
             _arenaRoot = null;

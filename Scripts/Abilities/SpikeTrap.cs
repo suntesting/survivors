@@ -49,6 +49,7 @@ namespace Survivors
                 if (_untilTick > 0f) continue;
                 enemy.TakeDamage(AbilityData.TrapDamage * Power);
                 _raised = 1f;
+                Sfx.Play(SoundId.SpikeStab, GlobalPosition);
             }
             if (_untilTick <= 0f) _untilTick = AbilityData.TrapTickSeconds;
         }

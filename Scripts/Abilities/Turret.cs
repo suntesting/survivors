@@ -72,6 +72,7 @@ namespace Survivors
             arena.AddChild(shot);
             shot.GlobalPosition = muzzle + direction * 0.3f; // inside the barrel, so adjacent zombies still get hit
             Effects.MuzzleFlash(arena, muzzle + direction * BarrelLength);
+            Sfx.Play(SoundId.TurretShot, muzzle);
         }
 
         private EnemyBase FindTarget()

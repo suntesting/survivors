@@ -68,6 +68,7 @@ namespace Survivors
             }
 
             Visible = true;
+            Sfx.Play(SoundId.UpgradeOffer);
         }
 
         private void OnButtonPressed(UpgradeDefinition choice)

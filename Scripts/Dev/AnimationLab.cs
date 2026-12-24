@@ -22,7 +22,7 @@ namespace Survivors
         {
             Arena.AddLighting(this);
             Arena.AddGround(this, 12f);
-            _camera = new Camera3D { Fov = 45f };
+            _camera = new Camera3D { Fov = 45f, HOffset = -1.1f }; // keeps the models clear of the buttons
             AddChild(_camera);
             UpdateCamera();
 
@@ -43,6 +43,7 @@ namespace Survivors
             {
                 _survivor.PlayShoot();
                 Effects.MuzzleFlash(this, _survivor.MuzzlePosition);
+                Sfx.Play(SoundId.Shot);
             });
             Button("Survivor: dodge", () =>
             {
@@ -70,6 +71,10 @@ namespace Survivors
             Button("Skill: turret", () => AddChild(new Turret { Position = new Vector3(-0.2f, 0, 1.4f) }));
             Button("Skill: spike trap", () => AddChild(new SpikeTrap { Position = new Vector3(-0.2f, 0, 1.4f) }));
             Button("Skill: shockwave", () => Effects.Shockwave(this, _survivor.GlobalPosition, AbilityData.ShockwaveRadius));
+            var sounds = new MenuButton { Text = "Play a sound...", Flat = false };
+            foreach (var sound in Enum.GetValues<SoundId>()) sounds.GetPopup().AddItem(sound.ToString(), (int)sound);
+            sounds.GetPopup().IdPressed += sound => Sfx.Play((SoundId)sound);
+            _buttons.AddChild(sounds);
             foreach (string id in UpgradeIds)
             {
                 Button("Upgrade: " + id, () => Effects.Upgrade(this, _survivor.GlobalPosition, id));

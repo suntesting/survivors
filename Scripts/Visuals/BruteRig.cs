@@ -14,6 +14,16 @@ namespace Survivors
         protected override float ArmReach => 0.35f;
         protected override float ArmSwing => 0.35f;
 
+        private int _steps;
+
+        protected override void PoseUpperBody(float dt)
+        {
+            base.PoseUpperBody(dt);
+            int steps = Mathf.FloorToInt(Phase / Mathf.Pi - 0.5f); // a foot lands each time the legs are widest apart
+            if (steps != _steps && Stride > 0.3f) Sfx.Play(SoundId.HeavyStep, GlobalPosition);
+            _steps = steps;
+        }
+
         protected override void BuildBody()
         {
             StepsPerMetre = 1.7f; // long, heavy strides

@@ -3,7 +3,7 @@ using Godot;
 namespace Survivors
 {
     /// <summary>
-    /// One-shot combat and upgrade effects. Each frees itself when finished.
+    /// One-shot combat and upgrade effects, with their sounds. Each frees itself when finished.
     /// Every method takes the node to spawn under and a world position.
     /// </summary>
     public static class Effects
@@ -17,19 +17,29 @@ namespace Survivors
             FadeOut(flash, 0.09f, 0.5f);
         }
 
-        public static void BulletHit(Node3D parent, Vector3 position) =>
+        public static void BulletHit(Node3D parent, Vector3 position)
+        {
             Burst(parent, position, Spark, 6, 5f, 0.05f, 0.2f);
+            Sfx.Play(SoundId.BulletHit, position);
+        }
 
-        public static void EnemyHit(Node3D parent, Vector3 position) =>
+        public static void EnemyHit(Node3D parent, Vector3 position)
+        {
             Burst(parent, position, Ichor, 7, 3f, 0.08f, 0.35f);
+            Sfx.Play(SoundId.EnemyHit, position);
+        }
 
-        public static void EnemyDeath(Node3D parent, Vector3 position) =>
+        public static void EnemyDeath(Node3D parent, Vector3 position, float voicePitch = 1f)
+        {
             Burst(parent, position, Ichor, 18, 4.5f, 0.12f, 0.55f);
+            Sfx.Play(SoundId.EnemyDeath, position, voicePitch);
+        }
 
         public static void Dodge(Node3D parent, Vector3 position)
         {
             Burst(parent, position + Vector3.Up * 0.1f, Dust, 12, 2.5f, 0.14f, 0.45f, glow: 0f);
             Ring(parent, position, Dust, 1.1f, 0.3f);
+            Sfx.Play(SoundId.Dodge, position);
         }
 
         /// <summary>A skill being put down or folding away.</summary>
@@ -37,6 +47,7 @@ namespace Survivors
         {
             Ring(parent, position, new Color("ff9a2e"), 1.6f, 0.35f);
             Burst(parent, position + Vector3.Up * 0.1f, Dust, 10, 3f, 0.12f, 0.4f, glow: 0f);
+            Sfx.Play(SoundId.Deploy, position);
         }
 
         /// <summary>A brute's fists landing.</summary>
@@ -44,6 +55,7 @@ namespace Survivors
         {
             Ring(parent, position, new Color("ff6a3a"), 1.7f, 0.3f);
             Burst(parent, position + Vector3.Up * 0.1f, Dust, 14, 4.5f, 0.15f, 0.45f, glow: 0f);
+            Sfx.Play(SoundId.Slam, position);
         }
 
         /// <summary>A blast wave that reaches the edge of its area of effect.</summary>
@@ -55,6 +67,7 @@ namespace Survivors
             Ring(parent, position + Vector3.Up * 0.5f, color, radius * 0.6f, 0.3f);
             Burst(parent, position + Vector3.Up * 0.2f, Dust, 28, 9f, 0.16f, 0.55f, glow: 0f);
             Shell(parent, position + Vector3.Up * 0.5f, color, radius * 0.45f);
+            Sfx.Play(SoundId.Shockwave, position);
         }
 
         /// <summary>
@@ -82,6 +95,7 @@ namespace Survivors
         /// <summary>A distinct effect for each upgrade id in UpgradeManager's pool.</summary>
         public static void Upgrade(Node3D parent, Vector3 position, string upgradeId)
         {
+            Sfx.Play(SoundId.UpgradeTaken);
             Vector3 chest = position + Vector3.Up * 0.9f;
             switch (upgradeId)
             {
