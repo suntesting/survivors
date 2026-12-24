@@ -12,9 +12,8 @@ namespace Survivors
     /// often, so every mode nets exactly 40 upgrades per player.
     ///
     /// Alpha scope: single local player, so "every player independently offered
-    /// a choice" collapses to one UI flow. The pool of upgrades below is a small
-    /// placeholder set -- real per-class/per-weapon upgrades (GDD section 6) come
-    /// later.
+    /// a choice" collapses to one UI flow. Choices come from the stat upgrades
+    /// below, which never run out, and from SkillUpgrades, which do.
     ///
     /// Register as an autoload named "UpgradeManager" in project.godot.
     /// </summary>
@@ -30,7 +29,7 @@ namespace Survivors
         private PlayerStats _playerStats;
         private UpgradeChoiceUI _ui;
         private readonly Random _rng = new();
-        private List<UpgradeDefinition> _pool;
+        private List<UpgradeDefinition> _statUpgrades;
 
         public override void _EnterTree()
         {
@@ -48,7 +47,7 @@ namespace Survivors
             AddChild(_timer);
             _timer.Timeout += OnTimerTimeout;
 
-            _pool = BuildUpgradePool();
+            _statUpgrades = BuildStatUpgrades();
         }
 
         public void BeginForPlayer(PlayerStats playerStats, UpgradeChoiceUI ui)
@@ -86,18 +85,42 @@ namespace Survivors
 
         private void OnChoiceMade(UpgradeDefinition chosen)
         {
-            chosen.Apply(_playerStats);
-            EmitSignal(SignalName.UpgradeApplied, chosen.Id);
+            Take(chosen);
             _pendingOffers--;
             PresentNextOffer();
         }
 
-        private List<UpgradeDefinition> RollThreeChoices()
+        private void Take(UpgradeDefinition upgrade)
         {
-            return _pool.OrderBy(_ => _rng.Next()).Take(3).ToList();
+            upgrade.Apply(_playerStats);
+            EmitSignal(SignalName.UpgradeApplied, upgrade.Id);
         }
 
-        private List<UpgradeDefinition> BuildUpgradePool()
+        /// <summary>Takes an upgrade without the popup, for the automated gameplay test. False if it isn't on offer.</summary>
+        public bool TakeById(string id)
+        {
+            var upgrade = _statUpgrades.Concat(SkillChoices()).FirstOrDefault(u => u.Id == id);
+            if (upgrade == null) return false;
+            Take(upgrade);
+            return true;
+        }
+
+        /// <summary>Three different upgrades in random order, with at least one for the skills while any are left.</summary>
+        private List<UpgradeDefinition> RollThreeChoices()
+        {
+            var skills = SkillChoices().OrderBy(_ => _rng.Next()).ToList();
+            var others = skills.Skip(1).Concat(_statUpgrades).OrderBy(_ => _rng.Next());
+            return skills.Take(1).Concat(others).Take(3).OrderBy(_ => _rng.Next()).ToList();
+        }
+
+        private IEnumerable<UpgradeDefinition> SkillChoices()
+        {
+            var taken = _playerStats.Skills;
+            return taken.Available.Select(u => new UpgradeDefinition(
+                u.Id, u.Name, $"{u.Description} (rank {taken.Rank(u.Id) + 1} of {u.MaxRank})", s => s.Skills.Take(u.Id)));
+        }
+
+        private List<UpgradeDefinition> BuildStatUpgrades()
         {
             return new List<UpgradeDefinition>
             {

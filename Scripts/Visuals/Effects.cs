@@ -92,7 +92,7 @@ namespace Survivors
             zombie.PlayHit(); // includes the white flash
         }
 
-        /// <summary>A distinct effect for each upgrade id in UpgradeManager's pool.</summary>
+        /// <summary>A distinct effect for each stat upgrade, and one per skill for the skill upgrades.</summary>
         public static void Upgrade(Node3D parent, Vector3 position, string upgradeId)
         {
             Sfx.Play(SoundId.UpgradeTaken);
@@ -122,8 +122,17 @@ namespace Survivors
                     Rise(parent, position, new Color("63f08a"), 22, 1.8f);
                     Ring(parent, position, new Color("63f08a"), 1.5f, 0.7f);
                     break;
-                default:
-                    Ring(parent, position, Colors.White, 1.8f, 0.5f);
+                default: // skills: a double ring and sparks in that skill's colour
+                    Color color = upgradeId.Split('_')[0] switch
+                    {
+                        "turret" => new Color("ff9a2e"),
+                        "trap" => new Color("c9d2da"),
+                        "shockwave" => new Color("7fd4ff"),
+                        _ => new Color("ffe27a")
+                    };
+                    Ring(parent, position, color, 2.4f, 0.45f);
+                    Ring(parent, position, color, 1.5f, 0.45f, 0.12f);
+                    Burst(parent, chest, color, 18, 5f, 0.08f, 0.45f);
                     break;
             }
         }

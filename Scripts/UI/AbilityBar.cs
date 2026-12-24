@@ -47,7 +47,7 @@ namespace Survivors
             for (int i = 0; i < AbilityData.All.Count; i++)
             {
                 float remaining = _abilities.CooldownRemaining(i);
-                float height = SlotHeight * remaining / AbilityData.All[i].CooldownSeconds;
+                float height = SlotHeight * _abilities.CooldownFraction(i);
                 _shades[i].Position = new Vector2(0, SlotHeight - height);
                 _shades[i].Size = new Vector2(SlotWidth, height);
                 _status[i].Text = remaining > 0f ? Mathf.CeilToInt(remaining).ToString() : "";

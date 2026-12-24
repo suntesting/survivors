@@ -22,8 +22,8 @@ namespace Survivors
 
             var panel = new Panel
             {
-                AnchorLeft = 0.3f,
-                AnchorRight = 0.7f,
+                AnchorLeft = 0.2f,
+                AnchorRight = 0.8f,
                 AnchorTop = 0.3f,
                 AnchorBottom = 0.7f
             };

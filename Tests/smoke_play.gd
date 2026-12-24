@@ -1,5 +1,5 @@
 # In-engine check of a run's main moments: shooting, killing, taking an upgrade,
-# dodging, using each skill, meeting each enemy and dying. Run headless by test-smoke.ps1 and CI, which also fail on
+# dodging, using each skill, meeting each enemy, upgrading the skills and dying. Run headless by test-smoke.ps1 and CI, which also fail on
 # any ERROR: output, so broken models, animations and effects show up here too:
 # --fixed-fps lets it run faster than real time.
 #   godot --path . --headless --fixed-fps 60 --script res://Tests/smoke_play.gd -- --save-file=user://smoke-play.json
@@ -7,6 +7,7 @@ extends SceneTree
 
 const SAVE_FILE := "user://smoke-play.json"
 const SHOTS_WANTED := 3
+const SKILL_RANKS := 22 # every rank in SkillUpgrades.All
 const SOUNDS_WANTED := ["Click", "Shot", "TurretShot", "EnemyHit", "EnemyDeath", "HeavyStep", "Slam",
 	"PlayerHurt", "PlayerDeath", "Dodge", "Deploy", "SpikeStab", "Shockwave", "UpgradeOffer", "UpgradeTaken", "RoundLost"]
 
@@ -74,12 +75,21 @@ func _play() -> String:
 	var upgrades := root.get_node("UpgradeManager")
 	for id in ["move_speed", "max_health", "damage", "fire_rate", "dodge_cooldown", "heal"]:
 		upgrades.emit_signal("UpgradeApplied", id)
+	upgrades.StopForRoundEnd() # from here on, the popup only opens when this test asks
 	upgrades.OnTimerTimeout()
 	if not paused:
 		return "the upgrade choice did not pause the game"
-	var choice := _visible_button("")
+	var choice: Button = null
+	for i in 50: # a stat upgrade, so that the skill checks below start from scratch
+		for button in _choices():
+			if not "(rank " in button.text:
+				choice = button
+		if choice != null:
+			break
+		upgrades.OnTimerTimeout()
+		await process_frame
 	if choice == null:
-		return "no upgrade choices shown"
+		return "no stat upgrade was offered"
 	choice.pressed.emit()
 	if paused:
 		return "still paused after choosing an upgrade"
@@ -92,6 +102,8 @@ func _play() -> String:
 	var problem := await _use_skills()
 	if problem.is_empty():
 		problem = await _meet_enemies()
+	if problem.is_empty():
+		problem = await _upgrade_skills()
 	if not problem.is_empty():
 		return problem
 
@@ -146,10 +158,7 @@ func _use_skills() -> String:
 
 # Each kind should walk up, hurt the player, and pay out its XP when killed.
 func _meet_enemies() -> String:
-	for skill in ["Turret", "SpikeTrap"]: # they would kill the enemies first
-		var placed := _find_script(skill)
-		if placed != null:
-			placed.free()
+	_remove_deployables() # they would kill the enemies first
 	var player := _find("IsDead")
 	var xp := root.get_node("XPManager")
 	var kinds := {"walker": [0, 5], "runner": [1, 6], "brute": [2, 30]}
@@ -167,6 +176,71 @@ func _meet_enemies() -> String:
 			return "killing the %s gave %d XP" % [name, xp.SharedRoundXP - before]
 		await _wait(10)
 	return ""
+
+
+# Takes every skill upgrade through the popup, then checks the skills got better.
+func _upgrade_skills() -> String:
+	var player := _find("IsDead")
+	var weak_push := await _push_brute()
+
+	var upgrades := root.get_node("UpgradeManager")
+	var taken := 0
+	while taken <= SKILL_RANKS:
+		upgrades.OnTimerTimeout()
+		await process_frame # last time's buttons go away
+		var buttons := _choices()
+		if buttons.size() != 3:
+			return "expected 3 upgrade choices, saw %d" % buttons.size()
+		var skills := buttons.filter(func(b): return "(rank " in b.text)
+		if skills.is_empty():
+			buttons[0].pressed.emit()
+			break
+		skills[0].pressed.emit()
+		taken += 1
+	if taken != SKILL_RANKS:
+		return "expected %d skill upgrades before they ran out, took %d" % [SKILL_RANKS, taken]
+
+	var strong_push := await _push_brute()
+	if strong_push < weak_push + 1.5:
+		return "the upgraded shockwave moved a brute %.1f m, was %.1f m" % [strong_push, weak_push]
+	_remove_deployables()
+	for slot in 2:
+		await _wait_for_skill(slot)
+	_tap(KEY_Q)
+	_tap(KEY_E)
+	await _wait(5)
+	if _find_scripts("Turret").size() != 3:
+		return "expected 3 turrets, saw %d" % _find_scripts("Turret").size()
+	if _find_script("SpikeTrap").Radius < 2.5:
+		return "the spike trap did not get wider"
+	if player.Abilities.CooldownRemaining(0) > 14.0:
+		return "the turret cooldown did not get shorter"
+	return ""
+
+
+# How far the shockwave throws a brute.
+func _push_brute() -> float:
+	await _wait_for_skill(2)
+	var player := _find("IsDead")
+	var brute := await _spawn_zombie(player.global_position + Vector3(0, 0, 2), 2)
+	brute.MoveSpeed = 0.0
+	var from: Vector3 = brute.global_position
+	_tap(KEY_R)
+	await _wait(45)
+	return brute.global_position.distance_to(from)
+
+
+func _wait_for_skill(slot: int) -> void:
+	for i in 60 * 25: # longer than any cooldown, so a stuck one fails the checks instead of hanging
+		if _find("IsDead").Abilities.CooldownRemaining(slot) <= 0.0:
+			return
+		await physics_frame
+
+
+func _remove_deployables() -> void:
+	for skill in ["Turret", "SpikeTrap"]:
+		for placed in _find_scripts(skill):
+			placed.free()
 
 
 func _spawn_zombie(at: Vector3, kind := 0) -> Node:
@@ -188,10 +262,13 @@ func _tap(key: Key) -> void:
 
 
 func _find_script(name: String) -> Node:
-	for node in main.find_children("*", "Node3D", true, false):
-		if node.get_script() != null and node.get_script().resource_path.ends_with("/" + name + ".cs"):
-			return node
-	return null
+	var found := _find_scripts(name)
+	return null if found.is_empty() else found[0]
+
+
+func _find_scripts(name: String) -> Array[Node]:
+	return main.find_children("*", "Node3D", true, false).filter(func(node):
+		return node.get_script() != null and node.get_script().resource_path.ends_with("/" + name + ".cs"))
 
 
 func _wait(frames: int) -> void:
@@ -205,6 +282,10 @@ func _find(property: String) -> Node:
 		if property in node:
 			return node
 	return null
+
+
+func _choices() -> Array[Node]:
+	return main.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree())
 
 
 # The first visible button with this text, or any visible button if empty.
