@@ -11,6 +11,9 @@ namespace Survivors
 
         private static readonly Color Frame = new("3a4048"), Dark = new("23272c"), Accent = new("e0822f"), Light = new("8fe3ff");
 
+        /// <summary>Set before placing; upgrades change these.</summary>
+        public float Seconds = AbilityData.TurretSeconds, ShotInterval = AbilityData.TurretShotInterval;
+
         private Node3D _head, _barrels;
         private EnemyBase _target;
         private float _untilShot, _recoil;
@@ -18,7 +21,7 @@ namespace Survivors
         /// <summary>For the automated gameplay test.</summary>
         public int ShotsFired { get; private set; }
 
-        protected override float LifetimeSeconds => AbilityData.TurretSeconds;
+        protected override float LifetimeSeconds => Seconds;
 
         protected override void Build()
         {
@@ -62,7 +65,7 @@ namespace Survivors
 
         private void Fire(Vector3 direction)
         {
-            _untilShot = AbilityData.TurretShotInterval;
+            _untilShot = ShotInterval;
             _recoil = 1f;
             ShotsFired++;
 

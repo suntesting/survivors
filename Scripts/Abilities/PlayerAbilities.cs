@@ -5,7 +5,7 @@ namespace Survivors
     /// <summary>The player's three skill slots: cooldowns, and putting each skill into the arena.</summary>
     public partial class PlayerAbilities : Node
     {
-        private const float PlaceDistance = 1.7f;
+        private const float PlaceDistance = 1.7f, TurretSpacing = 1.2f;
         private const uint WorldLayer = 1;
 
         private readonly float[] _cooldowns = new float[AbilityData.All.Count];
@@ -15,6 +15,13 @@ namespace Survivors
 
         /// <summary>Seconds until the slot can be used again; 0 when ready.</summary>
         public float CooldownRemaining(int slot) => _cooldowns[slot];
+
+        /// <summary>How much of the slot's cooldown is left, from 1 just after use to 0 when ready.</summary>
+        public float CooldownFraction(int slot) => Mathf.Min(1f, _cooldowns[slot] / CooldownSeconds(slot));
+
+        private float CooldownSeconds(int slot) => AbilityData.All[slot].CooldownSeconds * Skills.CooldownFactor;
+
+        private SkillUpgrades Skills => _player.Stats.Skills;
 
         public override void _PhysicsProcess(double delta)
         {
@@ -32,7 +39,7 @@ namespace Survivors
                 var ability = AbilityData.All[slot];
                 if ((Key)ability.Key != key) continue;
                 if (_cooldowns[slot] > 0f) return false;
-                _cooldowns[slot] = ability.CooldownSeconds;
+                _cooldowns[slot] = CooldownSeconds(slot);
                 Use(ability.Id);
                 return true;
             }
@@ -46,10 +53,21 @@ namespace Survivors
             switch (id)
             {
                 case AbilityData.Turret:
-                    arena.AddChild(new Turret { Power = power, Position = PlacementPoint() });
+                    for (int i = 0; i < Skills.TurretCount; i++)
+                    {
+                        float side = (i - (Skills.TurretCount - 1) / 2f) * TurretSpacing;
+                        arena.AddChild(new Turret
+                        {
+                            Power = power, Seconds = Skills.TurretSeconds, ShotInterval = Skills.TurretShotInterval,
+                            Position = PlacementPoint(side)
+                        });
+                    }
                     break;
                 case AbilityData.SpikeTrap:
-                    arena.AddChild(new SpikeTrap { Power = power, Position = PlacementPoint() });
+                    arena.AddChild(new SpikeTrap
+                    {
+                        Power = power, Radius = Skills.TrapRadius, Damage = Skills.TrapDamage, Position = PlacementPoint()
+                    });
                     break;
                 case AbilityData.Shockwave:
                     Shockwave(arena, power);
@@ -60,30 +78,35 @@ namespace Survivors
         private void Shockwave(Node3D arena, float power)
         {
             Vector3 center = _player.GlobalPosition;
-            Effects.Shockwave(arena, center, AbilityData.ShockwaveRadius);
-            foreach (var enemy in EnemyBase.Within(_player, center, AbilityData.ShockwaveRadius))
+            Effects.Shockwave(arena, center, Skills.ShockwaveRadius);
+            foreach (var enemy in EnemyBase.Within(_player, center, Skills.ShockwaveRadius))
             {
                 Vector3 away = enemy.GlobalPosition - center;
                 away.Y = 0f;
                 away = away.LengthSquared() > 0.001f ? away.Normalized() : Vector3.Forward;
-                enemy.Push(away * AbilityData.ShockwavePush);
+                enemy.Push(away * Skills.ShockwavePush, Skills.ShockwaveMovesBrutes);
                 enemy.TakeDamage(AbilityData.ShockwaveDamage * power);
             }
         }
 
-        /// <summary>On the ground just ahead of where the player aims, or closer if something is in the way.</summary>
-        private Vector3 PlacementPoint()
+        /// <summary>On the ground just ahead of where the player aims, this far to the side, or closer if something is in the way.</summary>
+        private Vector3 PlacementPoint(float side = 0f)
         {
-            Vector3 feet = _player.GlobalPosition, knee = feet + Vector3.Up * 0.4f;
-            Vector3 reach = _player.AimDirection * PlaceDistance;
-            var ray = PhysicsRayQueryParameters3D.Create(knee, knee + _player.AimDirection * (PlaceDistance + 0.5f), WorldLayer);
+            Vector3 ahead = _player.AimDirection, right = new(-ahead.Z, 0, ahead.X);
+            Vector3 point = Reach(_player.GlobalPosition, ahead, PlaceDistance);
+            point = Reach(point, right * Mathf.Sign(side), Mathf.Abs(side));
+            return new Vector3(point.X, 0f, point.Z);
+        }
+
+        /// <summary>As far as this from a point, stopping short of anything solid.</summary>
+        private Vector3 Reach(Vector3 from, Vector3 direction, float distance)
+        {
+            if (distance <= 0f) return from;
+            Vector3 knee = from + Vector3.Up * 0.4f;
+            var ray = PhysicsRayQueryParameters3D.Create(knee, knee + direction * (distance + 0.5f), WorldLayer);
             var hit = _player.GetWorld3D().DirectSpaceState.IntersectRay(ray);
-            if (hit.Count > 0)
-            {
-                float room = knee.DistanceTo((Vector3)hit["position"]) - 0.5f;
-                reach = _player.AimDirection * Mathf.Max(0f, room);
-            }
-            return new Vector3(feet.X + reach.X, 0f, feet.Z + reach.Z);
+            if (hit.Count > 0) distance = Mathf.Max(0f, knee.DistanceTo((Vector3)hit["position"]) - 0.5f);
+            return from + direction * distance;
         }
     }
 }

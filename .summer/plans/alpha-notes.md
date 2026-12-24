@@ -151,3 +151,10 @@ The grey-box capsules are replaced by low-poly characters built and animated in 
 - To listen to sounds one at a time, use "Play a sound..." in the animation lab.
 - To measure loudness, record the bus with `AudioEffectRecord`. The bus peak meter misses short sounds. Add `--audio-driver Dummy` to test silently.
 - No music yet.
+
+## Skill upgrades (2026-12-24)
+
+- Eight upgrades for the turret, spike trap and shockwave join the 30-second choices. Names, ranks and effects are in `Scripts/Core/SkillUpgrades.cs`; base numbers stay in `AbilityData.cs`.
+- Each choice of three has at least one skill upgrade until all 22 ranks are taken. Stat upgrades never run out, so there are always three choices.
+- Upgrades last for the round. They apply to skills used afterwards, not to a turret or trap already on the ground.
+- To add one: add it to `SkillUpgrades.All`, add what it changes, and update `SKILL_RANKS` in `Tests/smoke_play.gd`.

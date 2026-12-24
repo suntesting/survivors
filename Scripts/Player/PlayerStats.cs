@@ -18,6 +18,9 @@ namespace Survivors
 
         public float CurrentHealth { get; private set; }
 
+        /// <summary>Upgrades to the deployable skills taken this round.</summary>
+        public SkillUpgrades Skills { get; } = new();
+
         [Signal] public delegate void HealthChangedEventHandler(float current, float max);
         [Signal] public delegate void DiedEventHandler();
 

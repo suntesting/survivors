@@ -4,7 +4,7 @@ namespace Survivors
 {
     /// <summary>
     /// A single pickable upgrade offered by the 30-second choice-of-3 system
-    /// (GDD section 3). Alpha ships a small placeholder pool; real per-class /
+    /// (GDD section 3). UpgradeManager builds these; per-class and
     /// per-weapon upgrades (GDD sections 6-7) come later.
     /// </summary>
     public class UpgradeDefinition

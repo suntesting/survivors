@@ -87,8 +87,9 @@ namespace Survivors
             _slowRemaining = seconds;
         }
 
-        /// <summary>Shove with this velocity, which then dies away.</summary>
-        public void Push(Vector3 velocity) => _push = velocity * _stats.PushFactor;
+        /// <summary>Shove with this velocity, which then dies away. Heavy enemies feel less of it, unless ignoreWeight.</summary>
+        public void Push(Vector3 velocity, bool ignoreWeight = false) =>
+            _push = velocity * (ignoreWeight ? Mathf.Max(1f, _stats.PushFactor) : _stats.PushFactor);
 
         public override void _PhysicsProcess(double delta)
         {
