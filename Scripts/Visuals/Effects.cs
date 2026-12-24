@@ -39,6 +39,13 @@ namespace Survivors
             Burst(parent, position + Vector3.Up * 0.1f, Dust, 10, 3f, 0.12f, 0.4f, glow: 0f);
         }
 
+        /// <summary>A brute's fists landing.</summary>
+        public static void Slam(Node3D parent, Vector3 position)
+        {
+            Ring(parent, position, new Color("ff6a3a"), 1.7f, 0.3f);
+            Burst(parent, position + Vector3.Up * 0.1f, Dust, 14, 4.5f, 0.15f, 0.45f, glow: 0f);
+        }
+
         /// <summary>A blast wave that reaches the edge of its area of effect.</summary>
         public static void Shockwave(Node3D parent, Vector3 position, float radius)
         {

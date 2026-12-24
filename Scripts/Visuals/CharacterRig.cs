@@ -38,6 +38,9 @@ namespace Survivors
         /// <summary>Minimum time between pose updates; crowds can animate at a lower rate to save CPU.</summary>
         protected float UpdateInterval = 0f;
 
+        /// <summary>How quickly the legs cycle for the distance covered.</summary>
+        protected float StepsPerMetre = 2.3f;
+
         private readonly Dictionary<Node3D, List<LowPoly.Block>> _blocks = new();
         private readonly List<MeshInstance3D> _parts = new();
         private float _sinceUpdate;
@@ -142,7 +145,7 @@ namespace Survivors
             Vector3 local = GlobalBasis.Inverse() * Velocity;
             float speed = new Vector2(local.X, local.Z).Length();
             Stride = Mathf.MoveToward(Stride, Mathf.Clamp(speed / 3f, 0f, 1f), dt * 6f);
-            Phase += speed * 2.3f * dt;
+            Phase += speed * StepsPerMetre * dt;
 
             float forward = speed > 0.05f ? -local.Z / speed : 0f;
             float side = speed > 0.05f ? local.X / speed : 0f;

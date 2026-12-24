@@ -136,3 +136,9 @@ The grey-box capsules are replaced by low-poly characters built and animated in 
 - **Q: turret**, **E: spike trap**, **R: shockwave**. Every balance number is in `Scripts/Core/AbilityData.cs`; the skills themselves are in `Scripts/Abilities/`. All damage scales with the player's damage upgrades.
 - To add a skill that sits on the ground, extend `Deployable`, add it to `AbilityData.All`, and create it in `PlayerAbilities.Use`. The ability bar picks it up by itself.
 - **New kinds of material need warming up.** The first use of a material can freeze the game for over a second on older graphics drivers. Use `LowPoly.BlockMaterial` where possible, and add anything new to `Effects.WarmUp`, which runs behind the start screen.
+
+## Runner and brute (2026-12-24)
+
+- Three kinds of enemy: **walker**, **runner** (fast, fragile) and **brute** (slow, tough, hits hard, barely moved by the shockwave). Stats and the spawn mix over a round are in `Scripts/Core/EnemyData.cs`. Runners start at 5% of the round and brutes at 12%.
+- To add a kind: add it to `EnemyKind` and `EnemyData`, extend `ZombieRig`, and return it from `ZombieRig.Create`. The animation lab picks it up by itself.
+- Brutes use their own flow field with wider margins. A margin must be at least the body radius plus 0.25 m (half a grid cell), or the enemy catches on corners.

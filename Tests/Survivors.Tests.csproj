@@ -25,6 +25,7 @@
     <Compile Include="../Scripts/Core/FlowField.cs" LinkBase="GameLogic" />
     <Compile Include="../Scripts/Core/ArenaLayout.cs" LinkBase="GameLogic" />
     <Compile Include="../Scripts/Core/AbilityData.cs" LinkBase="GameLogic" />
+    <Compile Include="../Scripts/Core/EnemyData.cs" LinkBase="GameLogic" />
   </ItemGroup>
 
 </Project>

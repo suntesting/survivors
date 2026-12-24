@@ -1,5 +1,5 @@
 # In-engine check of a run's main moments: shooting, killing, taking an upgrade,
-# dodging, using each skill and dying. Run headless by test-smoke.ps1 and CI, which also fail on
+# dodging, using each skill, meeting each enemy and dying. Run headless by test-smoke.ps1 and CI, which also fail on
 # any ERROR: output, so broken models, animations and effects show up here too:
 # --fixed-fps lets it run faster than real time.
 #   godot --path . --headless --fixed-fps 60 --script res://Tests/smoke_play.gd -- --save-file=user://smoke-play.json
@@ -82,6 +82,8 @@ func _play() -> String:
 	click.pressed = false
 	Input.parse_input_event(click)
 	var problem := await _use_skills()
+	if problem.is_empty():
+		problem = await _meet_enemies()
 	if not problem.is_empty():
 		return problem
 
@@ -134,10 +136,35 @@ func _use_skills() -> String:
 	return ""
 
 
-func _spawn_zombie(at: Vector3) -> Node:
+# Each kind should walk up, hurt the player, and pay out its XP when killed.
+func _meet_enemies() -> String:
+	for skill in ["Turret", "SpikeTrap"]: # they would kill the enemies first
+		var placed := _find_script(skill)
+		if placed != null:
+			placed.free()
+	var player := _find("IsDead")
+	var xp := root.get_node("XPManager")
+	var kinds := {"walker": [0, 5], "runner": [1, 6], "brute": [2, 30]}
+	for name: String in kinds:
+		var enemy := await _spawn_zombie(player.global_position + Vector3(0, 0, 3), kinds[name][0])
+		var health: float = player.Stats.CurrentHealth
+		await _wait(150)
+		if not is_instance_valid(enemy):
+			return "the %s died before it could attack" % name
+		if player.Stats.CurrentHealth >= health:
+			return "the %s did not reach and hurt the player" % name
+		var before: int = xp.SharedRoundXP
+		enemy.TakeDamage(99999.0)
+		if xp.SharedRoundXP != before + kinds[name][1]:
+			return "killing the %s gave %d XP" % [name, xp.SharedRoundXP - before]
+		await _wait(10)
+	return ""
+
+
+func _spawn_zombie(at: Vector3, kind := 0) -> Node:
 	for old in main.get_tree().get_nodes_in_group("enemies"):
 		old.free()
-	_find("SpawnRadius").SpawnOne()
+	_find("SpawnRadius").Spawn(kind)
 	var zombie := _find("XPReward")
 	zombie.global_position = at
 	await physics_frame

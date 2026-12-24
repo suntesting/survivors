@@ -13,8 +13,9 @@ namespace Survivors
 
         private SurvivorRig _survivor;
         private ZombieRig _zombie;
+        private EnemyKind _kind = EnemyKind.Walker;
         private Camera3D _camera;
-        private VBoxContainer _buttons;
+        private GridContainer _buttons;
         private bool _moving, _gameView, _spinning;
 
         public override void _Ready()
@@ -32,7 +33,7 @@ namespace Survivors
 
             var layer = new CanvasLayer();
             AddChild(layer);
-            _buttons = new VBoxContainer { Position = new Vector2(16, 16) };
+            _buttons = new GridContainer { Columns = 2, Position = new Vector2(16, 16) };
             layer.AddChild(_buttons);
 
             Button("Walk on/off", () => _moving = !_moving);
@@ -50,6 +51,10 @@ namespace Survivors
             });
             Button("Survivor: hit", () => _survivor.PlayHit());
             Button("Survivor: death", () => _survivor.PlayDeath(false));
+            foreach (var kind in Enum.GetValues<EnemyKind>())
+            {
+                Button("Show " + kind.ToString().ToLower(), () => ShowEnemy(kind));
+            }
             Button("Zombie: attack", () => _zombie.PlayAttack());
             Button("Zombie: hit", () =>
             {
@@ -74,10 +79,21 @@ namespace Survivors
         public override void _Process(double delta)
         {
             _survivor.Velocity = _moving ? -_survivor.GlobalBasis.Z * 6f : Vector3.Zero;
-            _zombie.Velocity = _moving ? -_zombie.GlobalBasis.Z.Normalized() * 3.2f : Vector3.Zero;
+            _zombie.Velocity = _moving ? -_zombie.GlobalBasis.Z.Normalized() * EnemyData.Of(_kind).MoveSpeed : Vector3.Zero;
             if (!_spinning) return;
             _survivor.RotateY((float)delta);
             _zombie.RotateY((float)delta);
+        }
+
+        private void ShowEnemy(EnemyKind kind)
+        {
+            var next = ZombieRig.Create(kind);
+            next.Position = _zombie.Position;
+            next.RotationDegrees = new Vector3(0, 205, 0);
+            _zombie.QueueFree();
+            _zombie = next;
+            _kind = kind;
+            AddChild(next);
         }
 
         private void UpdateCamera()
