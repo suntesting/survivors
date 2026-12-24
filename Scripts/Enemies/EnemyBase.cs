@@ -180,6 +180,7 @@ namespace Survivors
         {
             _isDead = true;
             XPManager.Instance?.AddXP(XPReward);
+            RoundManager.Instance?.Record.AddKill(Kind);
 
             // Leave the body behind to fall over; the rig frees itself afterwards.
             var arena = GetParent<Node3D>();

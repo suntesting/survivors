@@ -59,7 +59,7 @@ namespace Survivors
         public void AwardSkillPointsFromXP(int roundXP)
         {
             LifetimeXPEarned += roundXP;
-            int earnedPoints = roundXP / SkillTreeData.XPPerSkillPoint;
+            int earnedPoints = SkillTreeData.PointsFor(roundXP);
             if (earnedPoints > 0)
             {
                 AvailableSkillPoints += earnedPoints;

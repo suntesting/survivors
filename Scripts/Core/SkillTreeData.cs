@@ -39,6 +39,9 @@ namespace Survivors
         /// <summary>Alpha placeholder conversion rate: every 10 round XP = 1 skill point. Tune freely -- nothing else depends on the exact number.</summary>
         public const int XPPerSkillPoint = 10;
 
+        /// <summary>Skill points that a round's XP is worth.</summary>
+        public static int PointsFor(int roundXP) => roundXP / XPPerSkillPoint;
+
         public static readonly IReadOnlyList<SkillNodeDefinition> AllNodes = new List<SkillNodeDefinition>
         {
             new("vitality", "Vitality", "+15 max health per rank", maxRank: 3, costPerRank: 1),
