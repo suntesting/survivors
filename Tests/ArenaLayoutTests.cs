@@ -64,7 +64,7 @@ namespace Survivors.Tests
                 for (float along = -ArenaLayout.GateSpread; along <= ArenaLayout.GateSpread; along += 0.4f)
                 {
                     var (gx, gz) = x == 0f ? (along, z) : (x, along);
-                    Assert.True(field.IsFree(gx, gz) && !float.IsPositiveInfinity(field.DistanceFrom(gx, gz)),  blocked at {gx}, {gz}");
+                    Assert.True(field.IsFree(gx, gz) && !float.IsPositiveInfinity(field.DistanceFrom(gx, gz)), $"blocked at {gx}, {gz}");
                 }
             }
         }
