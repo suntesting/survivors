@@ -52,6 +52,23 @@ namespace Survivors.Tests
             Assert.True(open > 5000, $"only {open} open cells: the arena is too cluttered");
         }
 
+        [Theory]
+        [InlineData(ArenaLayout.WalkMargin)]
+        [InlineData(ArenaLayout.WideWalkMargin)]
+        public void Gates_HaveRoomToEnter_AndAWayToTheMiddle(float margin)
+        {
+            var field = ArenaLayout.BuildFlowField(margin);
+            field.SetTarget(0f, 0f);
+            foreach (var (x, z) in ArenaLayout.Gates)
+            {
+                for (float along = -ArenaLayout.GateSpread; along <= ArenaLayout.GateSpread; along += 0.4f)
+                {
+                    var (gx, gz) = x == 0f ? (along, z) : (x, along);
+                    Assert.True(field.IsFree(gx, gz) && !float.IsPositiveInfinity(field.DistanceFrom(gx, gz)),  blocked at {gx}, {gz}");
+                }
+            }
+        }
+
         [Fact]
         public void LowCover_LetsShotsOver_AndTallCoverStopsThem()
         {

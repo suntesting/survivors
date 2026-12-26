@@ -140,8 +140,16 @@ The grey-box capsules are replaced by low-poly characters built and animated in 
 ## Runner and brute (2026-12-24)
 
 - Three kinds of enemy: **walker**, **runner** (fast, fragile) and **brute** (slow, tough, hits hard, barely moved by the shockwave). Stats and the spawn mix over a round are in `Scripts/Core/EnemyData.cs`. Runners start at 5% of the round and brutes at 12%.
-- To add a kind: add it to `EnemyKind` and `EnemyData`, extend `ZombieRig`, and return it from `ZombieRig.Create`. The animation lab picks it up by itself.
+- Every stage fills the same three roles with its own cast. See the next section to add one.
 - Brutes use their own flow field with wider margins. A margin must be at least the body radius plus 0.25 m (half a grid cell), or the enemy catches on corners.
+
+## Stages: enemies, moves, scenery and the studio (2026-12-26)
+
+- **Cast:** numbers in `EnemyData.Casts`; models in `Scripts/Visuals/Rigs/`, one file per stage, returned by `EnemyRig.Create`. Two-legged ones extend `HumanoidRig`; the rest turn `HasLimbs` off and add their own joints. Voices, blood and warning colours are in `Scripts/Enemies/EnemyFlavour.cs`.
+- **Special moves:** `Scripts/Enemies/SpecialMove.cs` (leap, shoot, blink). Each has a wind-up with a closing ring, and leaps and blinks mark where they will land. Split is in `EnemyBase`. Enemy shots (`EnemyShot`) stop at tall cover.
+- **Scenery:** `Scripts/Visuals/Stages/StageLook.cs` holds each stage's colours and lighting, and names the functions that build its props. All stages share `ArenaLayout`, so a prop must fill the footprint and height of its kind.
+- **Studio:** `Scripts/Visuals/Studio.cs` builds the walls, gates, stands, screens and cranes. The audience is one MultiMesh per side, animated in its shader.
+- **Gates:** three quarters of new enemies come in at `ArenaLayout.Gates`; the rest appear around the player.
 
 ## Sound (2026-12-24)
 

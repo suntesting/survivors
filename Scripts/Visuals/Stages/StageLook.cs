@@ -26,7 +26,7 @@ namespace Survivors
                 NightfallScenery.Prop, NightfallScenery.Details, NightfallScenery.WallCap),
             StageId.Robots => new(
                 new("ffd9b0"), 1.05f, new("8fa3b0"), 0.6f,
-                new("33373c"), new("c79a22"), new("5a6066"), new("6b5a4c"), new("4f565e"), new("63594f"),
+                new("33373c"), new("756437"), new("5a6066"), new("6b5a4c"), new("4f565e"), new("63594f"),
                 new("6f767d"), new("43484e"), new("ff8a2e"), new("ffb01f"), new("ff4a1f"),
                 RobotScenery.Prop, RobotScenery.Details, RobotScenery.WallCap),
             StageId.Fantasy => new(

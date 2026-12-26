@@ -9,10 +9,10 @@ namespace Survivors
         public static Color Warning(StageId stage) => stage switch
         {
             StageId.Nightfall => new Color("ff3054"),
-            StageId.Robots => new Color("ff5a1f"),
-            StageId.Fantasy => new Color("ff5ad0"),
+            StageId.Robots => new Color("4fe8ff"),
+            StageId.Fantasy => new Color("ff2a78"),
             StageId.Aliens => new Color("ff4ae0"),
-            StageId.Cosmic => new Color("3dffc0"),
+            StageId.Cosmic => new Color("ff6a2a"),
             _ => new Color("ff6a3a")
         };
 

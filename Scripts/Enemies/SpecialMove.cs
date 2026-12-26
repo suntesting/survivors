@@ -30,7 +30,7 @@ namespace Survivors
         {
             Owner = owner;
             Stats = stats;
-            _remaining = stats.MoveCooldown * (float)GD.RandRange(0.3, 0.9);
+            _remaining = stats.MoveCooldown * (float)GD.RandRange(0.1, 0.5);
         }
 
         public static SpecialMove Create(EnemyBase owner, EnemyStats stats) => stats.Move switch
