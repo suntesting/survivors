@@ -5,7 +5,8 @@
     (1) does the C# project compile, and (2) does Godot boot the main scene
     headless for a few frames without printing any ERROR: lines. Then
     (3) starts a run and plays through its main moments (Tests/smoke_play.gd), and
-    (4) checks progress survives a restart (Tests/smoke_save.gd).
+    (4) checks progress survives a restart (Tests/smoke_save.gd), and (5) plays every
+    stage and converts an old save (Tests/smoke_stages.gd).
 
 .DESCRIPTION
     Run this after any code change instead of repeating "dotnet build" and the
@@ -31,7 +32,7 @@ param(
 $ErrorActionPreference = "Stop"
 $projectPath = $PSScriptRoot
 
-Write-Host "== 1/4: dotnet build ==" -ForegroundColor Cyan
+Write-Host "== 1/5: dotnet build ==" -ForegroundColor Cyan
 & dotnet build "$projectPath\Survivors.csproj"
 if ($LASTEXITCODE -ne 0) {
     Write-Host "`nBUILD FAILED (exit $LASTEXITCODE)" -ForegroundColor Red
@@ -39,7 +40,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host "Build OK." -ForegroundColor Green
 
-Write-Host "`n== 2/4: Godot headless smoke test ($QuitAfterFrames frames) ==" -ForegroundColor Cyan
+Write-Host "`n== 2/5: Godot headless smoke test ($QuitAfterFrames frames) ==" -ForegroundColor Cyan
 if (-not (Test-Path $GodotExe)) {
     Write-Host "Godot .NET executable not found at: $GodotExe" -ForegroundColor Red
     Write-Host "Pass -GodotExe <path> if it's installed somewhere else." -ForegroundColor Yellow
@@ -75,13 +76,16 @@ function Invoke-GodotCheck([string]$Name, [string[]]$GodotArgs) {
 
 Invoke-GodotCheck "SMOKE TEST" @("--quit-after", "$QuitAfterFrames")
 
-Write-Host "`n== 3/4: Godot headless gameplay test ==" -ForegroundColor Cyan
+Write-Host "`n== 3/5: Godot headless gameplay test ==" -ForegroundColor Cyan
 Invoke-GodotCheck "GAMEPLAY TEST" @("--fixed-fps", "60", "--script", "res://Tests/smoke_play.gd", "--", "--save-file=user://smoke-play.json")
 
-Write-Host "`n== 4/4: Godot headless save test ==" -ForegroundColor Cyan
+Write-Host "`n== 4/5: Godot headless save test ==" -ForegroundColor Cyan
 $saveArgs = @("--script", "res://Tests/smoke_save.gd", "--", "--save-file=user://smoke-save.json", "--round-seconds=2")
 Invoke-GodotCheck "SAVE TEST (play)" ($saveArgs + "--phase=play")
 Invoke-GodotCheck "SAVE TEST (reload)" ($saveArgs + "--phase=reload")
 
-Write-Host "`nSMOKE TEST PASSED -- built cleanly, ran $QuitAfterFrames frames headless, played a short run, and kept a save across a restart with no errors." -ForegroundColor Green
+Write-Host "`n== 5/5: Godot headless stage test ==" -ForegroundColor Cyan
+Invoke-GodotCheck "STAGE TEST" @("--fixed-fps", "60", "--script", "res://Tests/smoke_stages.gd", "--", "--save-file=user://smoke-stages.json", "--unlock-all")
+
+Write-Host "`nSMOKE TEST PASSED -- built cleanly, ran $QuitAfterFrames frames headless, played a short run and every stage, and kept a save across a restart with no errors." -ForegroundColor Green
 exit 0

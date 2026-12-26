@@ -7,6 +7,7 @@ extends SceneTree
 
 const SAVE_FILE := "user://smoke-play.json"
 const SHOTS_WANTED := 3
+const CASH_PER_VALUE := 100 # XPManager.CashPerCoinValue
 const SKILL_RANKS := 22 # every rank in SkillUpgrades.All
 const SOUNDS_WANTED := ["Click", "Shot", "TurretShot", "EnemyHit", "EnemyDeath", "HeavyStep", "Slam",
 	"PlayerHurt", "PlayerDeath", "Dodge", "Deploy", "SpikeStab", "Shockwave", "UpgradeOffer", "UpgradeTaken", "RoundLost"]
@@ -38,10 +39,14 @@ func _run() -> void:
 
 
 func _play() -> String:
-	var start := _visible_button("Start Run")
-	if start == null:
-		return "Start Run button not found"
-	start.pressed.emit()
+	for text in ["Start", "Choose Stage", "Start Show"]:
+		var button := _visible_button(text)
+		if button == null:
+			return text + " button not found"
+		button.pressed.emit()
+		await process_frame
+	if not root.get_node("RoundManager").IsRoundActive:
+		return "Start Show did not start a round"
 
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
@@ -57,28 +62,30 @@ func _play() -> String:
 	if shots.size() < SHOTS_WANTED:
 		return "expected %d shots, saw %d" % [SHOTS_WANTED, shots.size()]
 
-	# Kill a zombie, and wait for it to be removed.
+	# Kill a zombie, wait for it to be removed, and pick up what it drops.
 	var xp := root.get_node("XPManager")
-	var xp_before: int = xp.SharedRoundXP
+	var cash_before: int = xp.Cash
 	_find("SpawnRadius").SpawnOne()
-	var zombie := _find("XPReward")
+	var zombie := await _spawn_zombie(_find("IsDead").global_position + Vector3(0, 0, 1.5))
 	zombie.TakeDamage(1.0)
 	zombie.TakeDamage(99999.0)
 	zombie.TakeDamage(99999.0) # a second hit in the same frame must not pay out twice
-	if xp.SharedRoundXP != xp_before + 5:
-		return "a kill should give 5 XP, gave %d" % (xp.SharedRoundXP - xp_before)
-	await _wait(10)
+	await _wait(150)
 	if is_instance_valid(zombie):
 		return "the dead zombie was not removed"
+	if xp.Cash != cash_before + 5 * CASH_PER_VALUE:
+		return "a walker should pay $500 once, paid $%d" % (xp.Cash - cash_before)
 
 	# Every upgrade effect, then a real pick through the UI.
 	var upgrades := root.get_node("UpgradeManager")
 	for id in ["move_speed", "max_health", "damage", "fire_rate", "dodge_cooldown", "heal"]:
 		upgrades.emit_signal("UpgradeApplied", id)
-	upgrades.StopForRoundEnd() # from here on, the popup only opens when this test asks
-	upgrades.OnTimerTimeout()
-	if not paused:
-		return "the upgrade choice did not pause the game"
+	var level: int = xp.Level
+	xp.Collect(20 - xp.CurrentXP)
+	if xp.Level != level + 1 or not paused:
+		return "filling the XP bar did not freeze the game for a choice"
+	if _choices().size() != 3:
+		return "expected 3 upgrade choices, saw %d" % _choices().size()
 	var choice: Button = null
 	for i in 50: # a stat upgrade, so that the skill checks below start from scratch
 		for button in _choices():
@@ -86,11 +93,10 @@ func _play() -> String:
 				choice = button
 		if choice != null:
 			break
-		upgrades.OnTimerTimeout()
-		await process_frame
+		await _offer_upgrade()
 	if choice == null:
 		return "no stat upgrade was offered"
-	choice.pressed.emit()
+	await _choose(choice)
 	if paused:
 		return "still paused after choosing an upgrade"
 
@@ -114,23 +120,25 @@ func _play() -> String:
 	if not round_manager.IsRoundActive:
 		return "the round ended before the death animation could play"
 	await _wait(120)
-	if round_manager.IsRoundActive or not _visible_text().has("You were overrun"):
+	if round_manager.IsRoundActive or not _visible_text().has("YOU'RE ELIMINATED!"):
 		return "dying did not show the round summary"
 	return _check_summary()
 
 
 func _check_summary() -> String:
 	var text := _visible_text()
-	var xp: int = root.get_node("XPManager").SharedRoundXP
-	if _value_of("XP earned", text) != str(xp):
-		return "the summary shows %s XP, expected %d" % [_value_of("XP earned", text), xp]
+	var cash: int = root.get_node("XPManager").Cash
+	if _value_of("Prize money", text).replace(",", "") != "$%d" % cash:
+		return "the summary shows %s, expected $%d" % [_value_of("Prize money", text), cash]
+	if root.get_node("SaveManager").AvailableSkillPoints != 0:
+		return "losing a round paid skill points"
 	var by_kind := 0
-	for kind in ["Walkers", "Runners", "Brutes"]:
+	for kind in ["Walker", "Runner", "Brute"]:
 		var kills := int(_value_of("    " + kind, text))
 		if kills < 1:
 			return "the summary shows no %s killed" % kind
 		by_kind += kills
-	if int(_value_of("Zombies killed", text)) != by_kind:
+	if int(_value_of("Enemies destroyed", text)) != by_kind:
 		return "the kills by kind do not add up to the total"
 	if not text.any(func(t): return "Extra Turret x2" in t):
 		return "the summary does not list the upgrades taken"
@@ -139,7 +147,7 @@ func _check_summary() -> String:
 	if next == null or next.disabled:
 		return "the summary has no working Continue button"
 	next.pressed.emit()
-	if _visible_button("Start Run") == null or _visible_button("Continue") != null:
+	if _visible_button("Done") == null or _visible_button("Continue") != null:
 		return "Continue did not lead to the skill tree"
 	return ""
 
@@ -207,11 +215,11 @@ func _meet_enemies() -> String:
 			return "the %s died before it could attack" % name
 		if player.Stats.CurrentHealth >= health:
 			return "the %s did not reach and hurt the player" % name
-		var before: int = xp.SharedRoundXP
+		var before: int = xp.Cash
 		enemy.TakeDamage(99999.0)
-		if xp.SharedRoundXP != before + kinds[name][1]:
-			return "killing the %s gave %d XP" % [name, xp.SharedRoundXP - before]
-		await _wait(10)
+		await _wait(150)
+		if xp.Cash != before + kinds[name][1] * CASH_PER_VALUE:
+			return "killing the %s paid $%d" % [name, xp.Cash - before]
 	return ""
 
 
@@ -220,19 +228,17 @@ func _upgrade_skills() -> String:
 	var player := _find("IsDead")
 	var weak_push := await _push_brute()
 
-	var upgrades := root.get_node("UpgradeManager")
 	var taken := 0
 	while taken <= SKILL_RANKS:
-		upgrades.OnTimerTimeout()
-		await process_frame # last time's buttons go away
+		await _offer_upgrade()
 		var buttons := _choices()
 		if buttons.size() != 3:
 			return "expected 3 upgrade choices, saw %d" % buttons.size()
 		var skills := buttons.filter(func(b): return "(rank " in b.text)
 		if skills.is_empty():
-			buttons[0].pressed.emit()
+			await _choose(buttons[0])
 			break
-		skills[0].pressed.emit()
+		await _choose(skills[0])
 		taken += 1
 	if taken != SKILL_RANKS:
 		return "expected %d skill upgrades before they ran out, took %d" % [SKILL_RANKS, taken]
@@ -253,6 +259,30 @@ func _upgrade_skills() -> String:
 	if player.Abilities.CooldownRemaining(0) > 14.0:
 		return "the turret cooldown did not get shorter"
 	return ""
+
+
+# Opens the popup and waits until its buttons work.
+func _offer_upgrade() -> void:
+	var upgrades := root.get_node("UpgradeManager")
+	var popup: Node = main.find_children("*", "CanvasLayer", true, false).filter(func(n):
+		return n.get_script() != null and n.get_script().resource_path.ends_with("/UpgradeChoiceUI.cs"))[0]
+	upgrades.BeginForPlayer(_find("IsDead").Stats, popup)
+	upgrades.Offer(1)
+	await _wait_for_buttons()
+
+
+# Takes an upgrade. Afterwards, coins picked up in this test no longer open the popup.
+func _choose(button: Button) -> void:
+	await _wait_for_buttons()
+	button.pressed.emit()
+	root.get_node("UpgradeManager").StopForRoundEnd()
+
+
+func _wait_for_buttons() -> void:
+	for i in 120:
+		await process_frame
+		if _choices().all(func(b): return not b.disabled):
+			return
 
 
 # How far the shockwave throws a brute.
@@ -328,7 +358,7 @@ func _choices() -> Array[Node]:
 # The first visible button with this text, or any visible button if empty.
 func _visible_button(text: String) -> Button:
 	for button: Button in main.find_children("*", "Button", true, false):
-		if button.is_visible_in_tree() and (text.is_empty() or button.text == text):
+		if button.is_visible_in_tree() and (text.is_empty() or button.text.begins_with(text)):
 			return button
 	return null
 
