@@ -8,7 +8,8 @@ namespace Survivors
         Groan, Screech, Roar, HeavyStep, Slam,
         PlayerHurt, PlayerDeath, Dodge,
         Deploy, SpikeStab, Shockwave,
-        UpgradeOffer, UpgradeTaken, Coin, LevelUp, Crowd, Click, RoundWon, RoundLost
+        UpgradeOffer, UpgradeTaken, Coin, LevelUp, Crowd, Click, RoundWon, RoundLost,
+        Howl, Beep, Squelch, Warble, Zap, Blink, Scrap // the later stages' enemies
     }
 
     /// <summary>
@@ -44,6 +45,10 @@ namespace Survivors
             SoundId.Dodge or SoundId.HeavyStep => 0.32f,
             SoundId.Deploy => 0.4f,
             SoundId.Slam or SoundId.UpgradeOffer => 0.6f,
+            SoundId.Zap or SoundId.Blink or SoundId.Squelch or SoundId.Beep => 0.45f,
+            SoundId.Scrap => 0.7f,
+            SoundId.Warble => 0.9f,
+            SoundId.Howl => 1.4f,
             SoundId.EnemyDeath or SoundId.Screech => 0.7f,
             SoundId.UpgradeTaken => 0.8f,
             SoundId.Shockwave => 0.95f,
@@ -178,6 +183,46 @@ namespace Survivors
                     s.Bell(0.32f, 659.3f, 0.6f);
                     s.Bell(0.5f, 784f, 0.7f);
                     s.Bell(0.5f, 1046.5f, 0.5f);
+                    break;
+                case SoundId.Howl: // up, then a long hold that sinks away
+                    s.Voice(0f, 0.4f, 210f * s.Vary(0.1f), 430f, (420f, 620f), (900f, 1100f), 0.15f, u => 0.9f * MathF.Sqrt(u) * (1f - 0.3f * u));
+                    s.Voice(0.36f, 1f, 430f, 330f, (620f, 480f), (1100f, 900f), 0.1f, u => 0.8f * MathF.Sqrt(1f - u));
+                    break;
+                case SoundId.Beep: // two or three tones of machine chatter
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float pitch = 620f * s.Vary(0.45f);
+                        s.Tone(i * 0.13f, 0.1f, pitch, pitch, t => 0.6f * Swell(t / 0.1f), harmonics: 5);
+                    }
+                    break;
+                case SoundId.Squelch: // a wet plop
+                    s.Noise(0f, 0.3f, 900f, 260f, 2.5f, t => 0.9f * Swell(t / 0.3f));
+                    s.Tone(0f, 0.16f, 150f * s.Vary(0.2f), 420f, t => 0.7f * Swell(t / 0.16f));
+                    s.Tone(0.17f, 0.2f, 330f, 110f, t => 0.6f * Decay(t, 0.06f));
+                    break;
+                case SoundId.Warble: // a wavering space-age whistle
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float low = 420f * s.Vary(0.12f), high = 760f * s.Vary(0.12f);
+                        s.Tone(i * 0.14f, 0.16f, i % 2 == 0 ? low : high, i % 2 == 0 ? high : low, t => 0.6f * Swell(t / 0.16f), harmonics: 2);
+                    }
+                    break;
+                case SoundId.Zap: // ray gun
+                    s.Tone(0f, 0.35f, 1500f * s.Vary(0.1f), 180f, t => 0.8f * Decay(t, 0.09f), harmonics: 3);
+                    s.Noise(0f, 0.2f, 3200f, 700f, 1.2f, t => 0.4f * Decay(t, 0.05f));
+                    break;
+                case SoundId.Blink: // sucked in, then a pop
+                    s.Noise(0f, 0.22f, 400f, 3000f, 2f, t => 0.7f * t / 0.22f);
+                    s.Tone(0.2f, 0.2f, 700f, 120f, t => 0.9f * Decay(t, 0.05f));
+                    break;
+                case SoundId.Scrap: // a machine falling to bits
+                    s.Noise(0f, 0.3f, 2600f, 500f, 0.9f, t => 0.9f * Decay(t, 0.07f));
+                    foreach (float at in new[] { 0.02f, 0.14f, 0.23f, 0.37f })
+                    {
+                        float pitch = 900f * s.Vary(0.5f);
+                        s.Tone(at, 0.3f, pitch, pitch * 0.96f, t => 0.5f * Decay(t, 0.05f));
+                        s.Tone(at, 0.3f, pitch * 2.7f, pitch * 2.6f, t => 0.25f * Decay(t, 0.03f));
+                    }
                     break;
                 case SoundId.RoundLost:
                     s.Bell(0f, 311.1f, 0.7f);

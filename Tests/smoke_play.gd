@@ -65,6 +65,7 @@ func _play() -> String:
 	# Kill a zombie, wait for it to be removed, and pick up what it drops.
 	var xp := root.get_node("XPManager")
 	var cash_before: int = xp.Cash
+	_find("IsDead").Stats.PickupRange = 6.0 # coins can bounce out of the normal reach
 	_find("SpawnRadius").SpawnOne()
 	var zombie := await _spawn_zombie(_find("IsDead").global_position + Vector3(0, 0, 1.5))
 	zombie.TakeDamage(1.0)

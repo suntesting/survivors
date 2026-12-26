@@ -19,6 +19,7 @@ namespace Survivors
 
         public Node3D Target;
         private const float MinSpawnDistance = 9f;
+        private const float GateShare = 0.75f;
         private const float PathRefreshSeconds = 0.15f;
 
         private readonly FlowField _paths = ArenaLayout.BuildFlowField();
@@ -67,7 +68,25 @@ namespace Survivors
             if (Target == null) return;
             FlowField paths = kind == EnemyKind.Brute ? _widePaths : _paths;
 
-            GetParent().AddChild(new EnemyBase { Kind = kind, Target = Target, Paths = paths, Position = PickSpawnPoint(paths) });
+            Vector3 at = GD.Randf() < GateShare && PickGatePoint(paths) is Vector3 gate ? gate : PickSpawnPoint(paths);
+            GetParent().AddChild(new EnemyBase { Kind = kind, Target = Target, Paths = paths, Position = at });
+            Effects.Arrive(GetParent<Node3D>(), at, EnemyFlavour.Warning(GameModeConfig.Instance.CurrentStage));
+        }
+
+        /// <summary>Somewhere just inside one of the show's gates, or null if the player is standing in the way.</summary>
+        private Vector3? PickGatePoint(FlowField paths)
+        {
+            Vector3 player = Target.GlobalPosition;
+            for (int i = 0; i < 12; i++)
+            {
+                var (x, z) = ArenaLayout.Gates[(int)(GD.Randi() % ArenaLayout.Gates.Count)];
+                float along = (float)GD.RandRange(-ArenaLayout.GateSpread, ArenaLayout.GateSpread);
+                if (x == 0f) x = along;
+                else z = along;
+                bool farEnough = new Vector2(x - player.X, z - player.Z).Length() >= MinSpawnDistance;
+                if (farEnough && paths.IsFree(x, z)) return new Vector3(x, 0, z);
+            }
+            return null;
         }
 
         /// <summary>An open spot at SpawnRadius from the player, or failing that anywhere open that isn't too close.</summary>

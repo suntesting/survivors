@@ -9,8 +9,12 @@ namespace Survivors
     /// </summary>
     public static class LowPoly
     {
-        /// <summary>One coloured, optionally glowing (0-1) tapered box within a merged mesh.</summary>
-        public readonly record struct Block(Vector3 Position, Vector2 Bottom, Vector2 Top, float Height, Color Color, float Glow);
+        /// <summary>
+        /// One coloured, optionally glowing (0-1) tapered box within a merged mesh. More than
+        /// four Sides makes it round, with the sizes as diameters. Tilt turns it (Euler, radians).
+        /// </summary>
+        public readonly record struct Block(Vector3 Position, Vector2 Bottom, Vector2 Top, float Height, Color Color, float Glow,
+            int Sides = 4, Vector3 Tilt = default);
 
         private static readonly Dictionary<string, ArrayMesh> MergedMeshes = new();
         private static ShaderMaterial _blockMaterial;
@@ -47,26 +51,46 @@ void fragment() {
             foreach (var block in blocks)
             {
                 st.SetColor(new Color(block.Color.SrgbToLinear(), 1f - block.Glow));
-                AddTaperedBox(st, block.Position, block.Bottom, block.Top, block.Height);
+                AddBlock(st, block);
             }
             return MergedMeshes[key] = st.Commit();
         }
 
         private static readonly Dictionary<Color, StandardMaterial3D> DiscMaterials = new();
 
-        private static void AddTaperedBox(SurfaceTool st, Vector3 center, Vector2 bottom, Vector2 top, float height)
+        private static void AddBlock(SurfaceTool st, Block block)
         {
-            float h = height / 2f;
-            Vector3 Corner(Vector2 size, float y, int x, int z) => new(size.X / 2f * x, y, size.Y / 2f * z);
-            Vector3[] b = { Corner(bottom, -h, -1, -1), Corner(bottom, -h, 1, -1), Corner(bottom, -h, 1, 1), Corner(bottom, -h, -1, 1) };
-            Vector3[] t = { Corner(top, h, -1, -1), Corner(top, h, 1, -1), Corner(top, h, 1, 1), Corner(top, h, -1, 1) };
-
-            AddQuad(st, center, b[0], b[1], b[2], b[3]);
-            AddQuad(st, center, t[0], t[1], t[2], t[3]);
-            for (int i = 0; i < 4; i++)
+            int sides = block.Sides;
+            // A box reaches its corners at 45 degrees; a round block has its points on the ellipse.
+            float reach = sides == 4 ? Mathf.Sqrt2 : 1f;
+            Basis turn = Basis.FromEuler(block.Tilt);
+            Vector3[] Outline(Vector2 size, float y)
             {
-                int next = (i + 1) % 4;
-                AddQuad(st, center, b[i], b[next], t[next], t[i]);
+                var points = new Vector3[sides];
+                for (int i = 0; i < sides; i++)
+                {
+                    float angle = Mathf.Tau * (i + 0.5f) / sides;
+                    points[i] = turn * new Vector3(Mathf.Cos(angle) * size.X / 2f * reach, y, Mathf.Sin(angle) * size.Y / 2f * reach);
+                }
+                return points;
+            }
+            Vector3[] b = Outline(block.Bottom, -block.Height / 2f), t = Outline(block.Top, block.Height / 2f);
+            Vector3 up = turn * Vector3.Up * block.Height / 2f;
+
+            if (sides == 4)
+            {
+                AddQuad(st, block.Position, b[0], b[1], b[2], b[3]);
+                AddQuad(st, block.Position, t[0], t[1], t[2], t[3]);
+            }
+            for (int i = 0; i < sides; i++)
+            {
+                int next = (i + 1) % sides;
+                if (sides != 4)
+                {
+                    AddTriangle(st, block.Position, b[i], b[next], -up);
+                    AddTriangle(st, block.Position, t[i], t[next], up);
+                }
+                AddQuad(st, block.Position, b[i], b[next], t[next], t[i]);
             }
         }
 
@@ -109,11 +133,28 @@ void fragment() {
             };
         }
 
+        private static void AddTriangle(SurfaceTool st, Vector3 center, Vector3 a, Vector3 b, Vector3 c)
+        {
+            Vector3 normal = (c - a).Cross(b - a).Normalized();
+            if (normal.Dot(a + b + c) < 0f)
+            {
+                (a, b) = (b, a);
+                normal = -normal;
+            }
+            if (normal == Vector3.Zero) return; // the pointed end of a cone
+            foreach (Vector3 vertex in new[] { a, b, c })
+            {
+                st.SetNormal(normal);
+                st.AddVertex(center + vertex);
+            }
+        }
+
         private static void AddQuad(SurfaceTool st, Vector3 center, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
         {
             // Godot's front faces wind clockwise; each box surrounds its centre, so
             // flip any quad whose normal points inwards.
-            Vector3 normal = (c - a).Cross(b - a).Normalized();
+            // The diagonals, so that it also works when one end comes to a point.
+            Vector3 normal = (c - a).Cross(b - d).Normalized();
             if (normal.Dot(a + b + c + d) < 0f)
             {
                 (b, d) = (d, b);

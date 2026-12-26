@@ -3,7 +3,7 @@ using Godot;
 namespace Survivors
 {
     /// <summary>A towering slab of muscle with a small head, huge fists and bony growths along its back.</summary>
-    public partial class BruteRig : ZombieRig
+    public partial class BruteRig : HumanoidRig
     {
         private static readonly Color Flesh = new("6b7a5a"), FleshDark = new("4d5941"), Fist = new("8a5a4a"),
             Rags = new("3c3a44"), Bone = new("d8cfae"), Belt = new("5e4429"), BruteEyes = new("ff7a1f");
@@ -16,9 +16,9 @@ namespace Survivors
 
         private int _steps;
 
-        protected override void PoseUpperBody(float dt)
+        protected override void PoseBody(float dt)
         {
-            base.PoseUpperBody(dt);
+            base.PoseBody(dt);
             int steps = Mathf.FloorToInt(Phase / Mathf.Pi - 0.5f); // a foot lands each time the legs are widest apart
             if (steps != _steps && Stride > 0.3f) Sfx.Play(SoundId.HeavyStep, GlobalPosition);
             _steps = steps;

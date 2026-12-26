@@ -12,7 +12,8 @@ namespace Survivors
         private static readonly string[] UpgradeIds = { "move_speed", "max_health", "damage", "fire_rate", "dodge_cooldown", "heal" };
 
         private SurvivorRig _survivor;
-        private ZombieRig _zombie;
+        private EnemyRig _enemy;
+        private StageId _stage = StageId.Zombies;
         private EnemyKind _kind = EnemyKind.Walker;
         private Camera3D _camera;
         private GridContainer _buttons;
@@ -27,9 +28,8 @@ namespace Survivors
             UpdateCamera();
 
             _survivor = new SurvivorRig { Position = new Vector3(-0.9f, 0, 0), RotationDegrees = new Vector3(0, 155, 0) };
-            _zombie = new ZombieRig { Position = new Vector3(0.9f, 0, 0), RotationDegrees = new Vector3(0, 205, 0) };
             AddChild(_survivor);
-            AddChild(_zombie);
+            ShowEnemy();
 
             var layer = new CanvasLayer();
             AddChild(layer);
@@ -52,22 +52,24 @@ namespace Survivors
             });
             Button("Survivor: hit", () => _survivor.PlayHit());
             Button("Survivor: death", () => _survivor.PlayDeath(false));
-            foreach (var kind in Enum.GetValues<EnemyKind>())
+            Choice<StageId>(stage => { _stage = stage; ShowEnemy(); });
+            Choice<EnemyKind>(kind => { _kind = kind; ShowEnemy(); });
+            Button("Enemy: wind up", () => _enemy.PlayTell(0.8f));
+            Button("Enemy: leap", () => _enemy.PlayLeap(0.5f));
+            Button("Enemy: vanish", () => _enemy.PlayTell(0.8f, vanish: true));
+            Button("Enemy: attack", () => _enemy.PlayAttack());
+            Button("Enemy: hit", () =>
             {
-                Button("Show " + kind.ToString().ToLower(), () => ShowEnemy(kind));
-            }
-            Button("Zombie: attack", () => _zombie.PlayAttack());
-            Button("Zombie: hit", () =>
-            {
-                _zombie.PlayHit();
-                Effects.EnemyHit(this, _zombie.GlobalPosition + Vector3.Up);
+                _enemy.PlayHit();
+                Effects.EnemyHit(this, _enemy.GlobalPosition + Vector3.Up, EnemyFlavour.Blood(_stage, _kind));
             });
-            Button("Zombie: death", () =>
+            Button("Enemy: death", () =>
             {
-                _zombie.PlayDeath(false);
-                Effects.EnemyDeath(this, _zombie.GlobalPosition + Vector3.Up);
+                _enemy.PlayDeath(false);
+                var (cry, pitch) = EnemyFlavour.DeathCry(_stage, _kind);
+                Effects.EnemyDeath(this, _enemy.GlobalPosition + Vector3.Up, EnemyFlavour.Blood(_stage, _kind), EnemyFlavour.Remains(_stage), cry, pitch);
             });
-            Button("Stand up again", () => { _survivor.ResetPose(); _zombie.ResetPose(); });
+            Button("Stand up again", () => { _survivor.ResetPose(); _enemy.ResetPose(); });
             Button("Skill: turret", () => AddChild(new Turret { Position = new Vector3(-0.2f, 0, 1.4f) }));
             Button("Skill: spike trap", () => AddChild(new SpikeTrap { Position = new Vector3(-0.2f, 0, 1.4f) }));
             Button("Skill: shockwave", () => Effects.Shockwave(this, _survivor.GlobalPosition, AbilityData.ShockwaveRadius));
@@ -84,21 +86,28 @@ namespace Survivors
         public override void _Process(double delta)
         {
             _survivor.Velocity = _moving ? -_survivor.GlobalBasis.Z * 6f : Vector3.Zero;
-            _zombie.Velocity = _moving ? -_zombie.GlobalBasis.Z.Normalized() * EnemyData.Of(StageId.Zombies, _kind).MoveSpeed : Vector3.Zero;
+            _enemy.Velocity = _moving ? -_enemy.GlobalBasis.Z.Normalized() * EnemyData.Of(_stage, _kind).MoveSpeed : Vector3.Zero;
             if (!_spinning) return;
             _survivor.RotateY((float)delta);
-            _zombie.RotateY((float)delta);
+            _enemy.RotateY((float)delta);
         }
 
-        private void ShowEnemy(EnemyKind kind)
+        private void ShowEnemy()
         {
-            var next = ZombieRig.Create(StageId.Zombies, kind);
-            next.Position = _zombie.Position;
-            next.RotationDegrees = new Vector3(0, 205, 0);
-            _zombie.QueueFree();
-            _zombie = next;
-            _kind = kind;
-            AddChild(next);
+            _enemy?.QueueFree();
+            _enemy = EnemyRig.Create(_stage, _kind);
+            _enemy.Position = new Vector3(0.9f, 0, 0);
+            _enemy.RotationDegrees = new Vector3(0, 205, 0);
+            AddChild(_enemy);
+        }
+
+        /// <summary>A drop-down list with every value of an enum.</summary>
+        private void Choice<T>(Action<T> chosen) where T : struct, Enum
+        {
+            var list = new OptionButton { FocusMode = Control.FocusModeEnum.None };
+            foreach (var value in Enum.GetValues<T>()) list.AddItem(value.ToString());
+            list.ItemSelected += index => chosen(Enum.GetValues<T>()[index]);
+            _buttons.AddChild(list);
         }
 
         private void UpdateCamera()

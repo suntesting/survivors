@@ -40,6 +40,16 @@ namespace Survivors
         /// <summary>Clearance kept around props when finding paths: a little over a walker's radius, or a brute's with room for the grid.</summary>
         public const float WalkMargin = 0.45f, WideWalkMargin = 0.95f;
 
+        /// <summary>
+        /// The show's entrances: a point just inside the middle of each wall, where new
+        /// enemies come in, and how far to each side of it along the wall they may spread.
+        /// </summary>
+        public static readonly IReadOnlyList<(float X, float Z)> Gates = new[]
+        {
+            (0f, -HalfSize + GateInset), (HalfSize - GateInset, 0f), (0f, HalfSize - GateInset), (-HalfSize + GateInset, 0f)
+        };
+        public const float GateSpread = 3.2f, GateInset = 1.4f;
+
         public static readonly IReadOnlyList<Prop> Props = new Prop[]
         {
             // Crossroads: a lamp on each corner, with wrecks and roadblocks further out.

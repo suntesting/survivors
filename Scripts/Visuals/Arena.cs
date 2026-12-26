@@ -7,21 +7,22 @@ namespace Survivors
     {
         public static void AddLighting(Node3D parent, StageId stage = StageId.Zombies)
         {
+            var look = StageLook.Of(stage);
             parent.AddChild(new DirectionalLight3D
             {
                 Rotation = new Vector3(Mathf.DegToRad(-55f), Mathf.DegToRad(-30f), 0),
-                LightColor = new Color("ffe9c9"),
-                LightEnergy = 1.1f
+                LightColor = look.Sun,
+                LightEnergy = look.SunEnergy
             });
             parent.AddChild(new WorldEnvironment
             {
                 Environment = new Godot.Environment
                 {
                     BackgroundMode = Godot.Environment.BGMode.Color,
-                    BackgroundColor = new Color("1c2126"),
+                    BackgroundColor = new Color("0d0f17"),
                     AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                    AmbientLightColor = new Color("9fb4cc"),
-                    AmbientLightEnergy = 0.55f
+                    AmbientLightColor = look.Ambient,
+                    AmbientLightEnergy = look.AmbientEnergy
                 }
             });
         }

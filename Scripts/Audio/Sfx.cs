@@ -45,6 +45,12 @@ namespace Survivors
             SoundId.Coin => new(-19f, 0.06f, 2),
             SoundId.LevelUp => new(-10f, 0.5f, 1),
             SoundId.Crowd => new(-13f, 2.5f, 1),
+            SoundId.Howl => new(-19f, 1.5f, 2),
+            SoundId.Beep or SoundId.Warble => new(-24f, 0.6f, 2),
+            SoundId.Squelch => new(-17f, 0.15f, 3),
+            SoundId.Zap => new(-14f, 0.08f, 3),
+            SoundId.Blink => new(-13f, 0.1f, 2),
+            SoundId.Scrap => new(-13f, 0.07f, 4),
             _ => new(-11f)
         };
 

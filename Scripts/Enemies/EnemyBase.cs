@@ -6,7 +6,8 @@ namespace Survivors
     /// <summary>
     /// Every enemy: chases its target, deals contact damage, has HP, and grants
     /// shared party XP on death (GDD sections 3 and 8). Kind picks
-    /// its numbers from EnemyData and its model from ZombieRig.Create. Built via code, no .tscn -- see
+    /// its numbers from EnemyData and its model from EnemyRig.Create, and special
+    /// moves are in SpecialMove.cs. Built via code, no .tscn -- see
     /// PlayerController.cs for why.
     /// </summary>
     public partial class EnemyBase : CharacterBody3D
@@ -19,7 +20,7 @@ namespace Survivors
         protected float CurrentHealth;
         private float _damageTickRemaining = 0f;
         private bool _isDead = false;
-        private ZombieRig _rig;
+        private SpecialMove _special;
         private const float Gravity = 20f;
 
         private const float ReachDistance = 1.2f;
@@ -28,8 +29,14 @@ namespace Survivors
         public EnemyKind Kind = EnemyKind.Walker;
         public StageId Stage = GameModeConfig.Instance.CurrentStage;
 
+        /// <summary>One of the small ones left behind by a Split enemy.</summary>
+        public bool IsFragment;
+
+        public EnemyRig Rig { get; private set; }
+
         private const float MinQuietSeconds = 5f, MaxQuietSeconds = 16f;
         private const float PushFriction = 28f;
+        private const float FragmentScale = 0.6f;
         private const string Group = "enemies";
 
         private float _untilNoise = (float)GD.RandRange(0.5, MaxQuietSeconds);
@@ -45,6 +52,7 @@ namespace Survivors
         public override void _Ready()
         {
             _stats = EnemyData.Of(Stage, Kind);
+            if (IsFragment) _stats = EnemyData.FragmentOf(_stats);
             CurrentHealth = _stats.MaxHealth;
             MoveSpeed = _stats.MoveSpeed;
             XPReward = _stats.XPReward;
@@ -64,8 +72,10 @@ namespace Survivors
             };
             AddChild(collisionShape);
 
-            _rig = ZombieRig.Create(Stage, Kind);
-            AddChild(_rig);
+            Rig ??= EnemyRig.Create(Stage, Kind);
+            AddChild(Rig);
+            if (IsFragment) Rig.Scale *= FragmentScale;
+            _special = SpecialMove.Create(this, _stats);
         }
 
         /// <summary>Every living enemy within a horizontal distance of a point.</summary>
@@ -100,7 +110,8 @@ namespace Survivors
             if (_untilNoise <= 0f)
             {
                 _untilNoise = (float)GD.RandRange(MinQuietSeconds, MaxQuietSeconds);
-                Sfx.Play(Voice(Kind), GlobalPosition);
+                var (sound, pitch) = EnemyFlavour.Voice(Stage, Kind);
+                Sfx.Play(sound, GlobalPosition, IsFragment ? pitch * 1.5f : pitch);
             }
             _push = _push.MoveToward(Vector3.Zero, PushFriction * dt);
             float speed = _slowRemaining > 0f ? MoveSpeed * _slowFactor : MoveSpeed;
@@ -110,12 +121,16 @@ namespace Survivors
             {
                 Vector3 toTarget = Target.GlobalPosition - GlobalPosition;
                 toTarget.Y = 0;
-                if (toTarget.LengthSquared() > 0.01f)
+                if (_special != null && _push == Vector3.Zero && _special.Tick(dt, toTarget))
+                {
+                    Velocity = new Vector3(_special.Velocity.X, Velocity.Y, _special.Velocity.Z);
+                    Face(_special.Facing, dt * 14f);
+                }
+                else if (toTarget.LengthSquared() > 0.01f)
                 {
                     Vector3 dir = WalkDirection(toTarget);
                     Velocity = new Vector3(dir.X * speed, Velocity.Y, dir.Z * speed);
-                    float facing = Mathf.Atan2(-dir.X, -dir.Z);
-                    _rig.Rotation = new Vector3(0, Mathf.LerpAngle(_rig.Rotation.Y, facing, Mathf.Min(1f, dt * 8f)), 0);
+                    Face(dir, dt * 8f);
                 }
                 else
                 {
@@ -124,7 +139,11 @@ namespace Survivors
             }
 
             // While being shoved, an enemy can't walk.
-            if (_push != Vector3.Zero) Velocity = new Vector3(_push.X, Velocity.Y, _push.Z);
+            if (_push != Vector3.Zero)
+            {
+                _special?.Interrupt();
+                Velocity = new Vector3(_push.X, Velocity.Y, _push.Z);
+            }
 
             if (!IsOnFloor())
             {
@@ -132,7 +151,7 @@ namespace Survivors
             }
 
             MoveAndSlide();
-            _rig.Velocity = Velocity;
+            Rig.Velocity = Velocity;
 
             for (int i = 0; i < GetSlideCollisionCount(); i++)
             {
@@ -140,19 +159,19 @@ namespace Survivors
                 if (collision.GetCollider() is PlayerController player && _damageTickRemaining <= 0f)
                 {
                     player.ApplyContactDamage(_stats.ContactDamage);
-                    _rig.PlayAttack();
+                    Rig.PlayAttack();
+                    _special?.CutShort();
                     if (Kind == EnemyKind.Brute) Effects.Slam(GetParent<Node3D>(), player.GlobalPosition);
                     _damageTickRemaining = _stats.AttackInterval;
                 }
             }
         }
 
-        private static SoundId Voice(EnemyKind kind) => kind switch
+        private void Face(Vector3 direction, float amount)
         {
-            EnemyKind.Runner => SoundId.Screech,
-            EnemyKind.Brute => SoundId.Roar,
-            _ => SoundId.Groan
-        };
+            float facing = Mathf.Atan2(-direction.X, -direction.Z);
+            Rig.Rotation = new Vector3(0, Mathf.LerpAngle(Rig.Rotation.Y, facing, Mathf.Min(1f, amount)), 0);
+        }
 
         private Vector3 WalkDirection(Vector3 toTarget)
         {
@@ -169,8 +188,8 @@ namespace Survivors
         {
             if (_isDead) return; // two shots can land in the same frame
             CurrentHealth -= amount;
-            _rig.PlayHit();
-            Effects.EnemyHit(GetParent<Node3D>(), GlobalPosition + Vector3.Up);
+            Rig.PlayHit();
+            Effects.EnemyHit(GetParent<Node3D>(), GlobalPosition + Vector3.Up, EnemyFlavour.Blood(Stage, Kind));
             if (CurrentHealth <= 0f)
             {
                 Die();
@@ -185,15 +204,29 @@ namespace Survivors
 
             // Leave the body behind to fall over; the rig frees itself afterwards.
             var arena = GetParent<Node3D>();
-            _rig.Reparent(arena);
-            _rig.PlayDeath(removeCorpse: true);
-            Effects.EnemyDeath(arena, GlobalPosition + Vector3.Up, Kind switch
-            {
-                EnemyKind.Runner => 1.35f,
-                EnemyKind.Brute => 0.65f,
-                _ => 1f
-            });
+            Rig.EndMove();
+            Rig.Reparent(arena);
+            Rig.PlayDeath(removeCorpse: true);
+            var (cry, pitch) = EnemyFlavour.DeathCry(Stage, Kind);
+            Effects.EnemyDeath(arena, GlobalPosition + Vector3.Up, EnemyFlavour.Blood(Stage, Kind), EnemyFlavour.Remains(Stage), cry, pitch);
+            if (_stats.Move == EnemyMove.Split) Split(arena);
             QueueFree();
+        }
+
+        private void Split(Node3D arena)
+        {
+            // Sideways as seen from the player, so that both halves stay in view.
+            Vector3 side = Rig.GlobalBasis.X.Normalized() * 0.5f;
+            foreach (Vector3 offset in new[] { side, -side })
+            {
+                Vector3 at = GlobalPosition + offset;
+                if (Paths != null && !Paths.IsFree(at.X, at.Z)) at = GlobalPosition;
+                var half = new EnemyBase { Kind = Kind, Stage = Stage, IsFragment = true, Target = Target, Paths = Paths, Position = at };
+                if (Rig is SlimeRig whole) half.Rig = new SlimeRig { Jelly = whole.Jelly };
+                // Damage arrives in the middle of a physics step, when bodies can't be added.
+                arena.CallDeferred(Node.MethodName.AddChild, half);
+                half._push = offset * 12f; // they burst apart
+            }
         }
     }
 }
