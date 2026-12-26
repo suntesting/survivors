@@ -41,6 +41,10 @@ namespace Survivors
             SoundId.SpikeStab => new(-15f, 0.1f, 2),
             SoundId.Shockwave => new(-5f, 0.1f, 2),
             SoundId.Click => new(-16f),
+            // Quiet, and never many at once: a big sweep should ripple, not roar.
+            SoundId.Coin => new(-19f, 0.06f, 2),
+            SoundId.LevelUp => new(-10f, 0.5f, 1),
+            SoundId.Crowd => new(-13f, 2.5f, 1),
             _ => new(-11f)
         };
 
