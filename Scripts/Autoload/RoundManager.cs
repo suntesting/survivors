@@ -24,6 +24,9 @@ namespace Survivors
         /// <summary>Kills and upgrades of the current round, or the last one once it has ended.</summary>
         public RoundRecord Record { get; private set; } = new();
 
+        /// <summary>For GDScript tests, which can't see plain C# classes.</summary>
+        public int Kills => Record.TotalKills;
+
         public float ElapsedFraction => RoundLengthSeconds > 0f
             ? Mathf.Clamp(ElapsedSeconds / RoundLengthSeconds, 0f, 1f)
             : 0f;

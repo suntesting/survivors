@@ -37,9 +37,9 @@ func _run() -> void:
 
 func _play(stage: String) -> String:
 	for text in [stage, "Start Show"]:
-		var problem := await _press(text)
-		if not problem.is_empty():
-			return problem
+		var missing := await _press(text)
+		if not missing.is_empty():
+			return missing
 	var round_manager := root.get_node("RoundManager")
 	if root.get_node("GameModeConfig").CurrentStage != STAGES.find(stage) or not round_manager.IsRoundActive:
 		return "the round did not start on this stage"
@@ -48,6 +48,9 @@ func _play(stage: String) -> String:
 	var spawner := _with_property("SpawnRadius")
 	spawner.set_process(false) # only the enemies below
 	player.Stats.IncreaseMaxHealth(1000000.0)
+	var problem := await _shoot_everything(spawner)
+	if not problem.is_empty():
+		return problem
 	for kind in 3:
 		for i in 3:
 			spawner.Spawn(kind)
@@ -74,10 +77,42 @@ func _play(stage: String) -> String:
 	if round_manager.IsRoundActive:
 		return "the round did not end"
 	for text in ["Continue", "Done"]:
-		var problem := await _press(text)
+		problem = await _press(text)
 		if not problem.is_empty():
 			return problem
 	return ""
+
+
+# Real bullets must hit each kind of enemy, and anything it splits into.
+func _shoot_everything(spawner: Node) -> String:
+	var kills: int = root.get_node("RoundManager").Kills
+	for kind in 3:
+		spawner.Spawn(kind)
+		var left := get_nodes_in_group("enemies")
+		for round in 2:
+			for enemy in left:
+				if not await _can_shoot(enemy):
+					return "bullets do not hit enemy %d (split: %s)" % [kind, round == 1]
+				enemy.TakeDamage(1e9)
+			await _wait(5)
+			left = get_nodes_in_group("enemies")
+	if root.get_node("RoundManager").Kills != kills + 3:
+		return "3 enemies counted as %d kills" % (root.get_node("RoundManager").Kills - kills)
+	return ""
+
+
+func _can_shoot(enemy: Node3D) -> bool:
+	enemy.set_physics_process(false)
+	enemy.global_position = Vector3(0, 0, -4)
+	await _wait(3)
+	var shot: Node3D = load("res://Scripts/Combat/Projectile.cs").new()
+	shot.Direction = Vector3.FORWARD
+	shot.Damage = 1.0
+	enemy.get_parent().add_child(shot)
+	shot.global_position = Vector3(0, 0.9, -1.5)
+	var health: float = enemy.CurrentHealth
+	await _wait(20)
+	return enemy.CurrentHealth < health
 
 
 # Presses a button once it is there and enabled.

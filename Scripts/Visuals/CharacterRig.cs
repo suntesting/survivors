@@ -56,7 +56,7 @@ namespace Survivors
         private Node3D _fall, _roll, _hips;
         private MeshInstance3D _shadow;
         private Vector3 _rollAxis = Vector3.Left;
-        private float _rollTime = -1f, _flashTime, _stagger, _deathTime = -1f;
+        private float _rollTime = -1f, _flashTime, _stagger, _deathTime = -1f, _deathHeight;
         private bool _removeCorpse;
 
         protected abstract void Build();
@@ -206,9 +206,11 @@ namespace Survivors
         private void AnimateDeath(float dt)
         {
             if (!IsDying) return;
+            if (_deathTime == 0f) _deathHeight = Whole.Position.Y;
             _deathTime += dt;
             float t = Mathf.Min(_deathTime / FallSeconds, 1f);
             PoseDeath(t);
+            Whole.Position += Vector3.Up * _deathHeight * (1f - t * t); // when killed in mid-air
             _shadow.Visible = t < 1f;
 
             if (!_removeCorpse || _deathTime < SinkStartSeconds) return;

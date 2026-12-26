@@ -200,7 +200,7 @@ namespace Survivors
         {
             _isDead = true;
             Coin.Drop(GetParent<Node3D>(), GlobalPosition, XPReward);
-            RoundManager.Instance?.Record.AddKill(Kind);
+            if (!IsFragment) RoundManager.Instance?.Record.AddKill(Kind); // its halves aren't separate kills
 
             // Leave the body behind to fall over; the rig frees itself afterwards.
             var arena = GetParent<Node3D>();

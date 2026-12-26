@@ -107,7 +107,11 @@ namespace Survivors
             _presence = Mathf.MoveToward(_presence, _presenceTarget, dt * _presenceSpeed);
 
             PoseBody(dt);
-            if (IsDying) return; // the fall takes over
+            if (IsDying) // the fall takes over
+            {
+                Whole.Scale = Vector3.One; // it may have been half vanished
+                return;
+            }
             // Crouch for the wind-up, stretch in the air.
             float tall = 1f - 0.22f * Tell + 0.12f * Air, wide = 1f + 0.12f * Tell - 0.06f * Air;
             float presence = Mathf.Max(0.02f, _presence);

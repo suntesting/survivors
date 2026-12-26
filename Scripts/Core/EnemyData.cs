@@ -77,6 +77,9 @@ namespace Survivors
                     Shots = 10, ShotSpread = 360f, ShotDamage = 15f, ShotSpeed = 5f })
         };
 
+        // Bullets fly at ArenaLayout.ShotHeight (0.9 m) and must hit even the smallest enemy, however small it looks.
+        private const float LowestHeight = 1.1f;
+
         /// <summary>Each of the two small enemies left when one with Split dies. They don't split again.</summary>
         public static EnemyStats FragmentOf(EnemyStats whole) => whole with
         {
@@ -86,7 +89,7 @@ namespace Survivors
             ContactDamage = whole.ContactDamage * 0.6f,
             XPReward = whole.XPReward / 2,
             Radius = whole.Radius * 0.7f,
-            Height = whole.Height * 0.6f,
+            Height = Math.Max(LowestHeight, whole.Height * 0.6f),
             PushFactor = whole.PushFactor * 1.3f,
             Move = EnemyMove.None
         };

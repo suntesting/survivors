@@ -9,6 +9,15 @@ namespace Survivors.Tests
         private const float PlayerBaseSpeed = 6f; // PlayerStats.MoveSpeed
 
         [Fact]
+        public void EveryEnemy_IsTallEnoughToShoot()
+        {
+            const float bulletRadius = 0.12f;
+            var all = Enum.GetValues<StageId>().SelectMany(s => Enum.GetValues<EnemyKind>().Select(k => EnemyData.Of(s, k))).ToList();
+            var halves = all.Where(e => e.Move == EnemyMove.Split).Select(EnemyData.FragmentOf);
+            Assert.All(all.Concat(halves), e => Assert.True(e.Height >= ArenaLayout.ShotHeight + bulletRadius, e.Name));
+        }
+
+        [Fact]
         public void RoundsOpenWithWalkersOnly()
         {
             for (float roll = 0f; roll <= 1f; roll += 0.05f) Assert.Equal(EnemyKind.Walker, EnemyData.Pick(0f, roll));

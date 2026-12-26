@@ -24,5 +24,10 @@ Asked for by the user in "survivrs game directions update 1.txt". Done means all
 - **Old saves**: ranks move to the Soldier; unspent points don't, as they came about 100 times faster. A `.v1-backup` copy is kept.
 - **All stages share one layout and three enemy roles** (common, fast, big) for now, with different looks, stats and moves.
 
+## Reviews
+- Round 1: 2 major, 4 minor. Round 2: 1 major (bullets passed over small slimes), 4 minor. All fixed, except that leaps ignore
+  the spike trap's slow, which is left as it is on purpose: a marked landing spot has to stay true.
+- A bot found stage 6 slightly easier than stage 5. Balance needs notes from real play.
+
 ## Not started
 - Other playable classes, multiplayer, bosses, music, separate layouts per stage.
