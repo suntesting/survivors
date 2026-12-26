@@ -10,11 +10,18 @@ namespace Survivors
         private static readonly Color ReadyColor = new("e0822f"), WaitingColor = new("5b6068");
 
         private PlayerAbilities _abilities;
+        private readonly ColorRect[] _slots = new ColorRect[AbilityData.All.Count];
         private readonly ColorRect[] _shades = new ColorRect[AbilityData.All.Count];
         private readonly Label[] _status = new Label[AbilityData.All.Count];
         private readonly Label[] _keys = new Label[AbilityData.All.Count];
 
-        public void Show(PlayerAbilities abilities) => _abilities = abilities;
+        public void Show(PlayerAbilities abilities)
+        {
+            _abilities = abilities;
+            for (int i = 0; i < AbilityData.All.Count; i++) _slots[i].Visible = abilities.IsUnlocked(i);
+            Size = Vector2.Zero; // shrinks back to the visible slots,
+            SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom, LayoutPresetMode.Minsize, 16); // and re-centres
+        }
 
         public override void _Ready()
         {
@@ -33,6 +40,7 @@ namespace Survivors
                     MouseFilter = MouseFilterEnum.Ignore
                 };
                 AddChild(slot);
+                _slots[i] = slot;
                 _shades[i] = new ColorRect { Color = new Color(0f, 0f, 0f, 0.55f), MouseFilter = MouseFilterEnum.Ignore };
                 slot.AddChild(_shades[i]);
                 _keys[i] = Text(slot, AbilityData.All[i].Key.ToString(), 24, new Vector2(10, 2));

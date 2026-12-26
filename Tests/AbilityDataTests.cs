@@ -20,5 +20,20 @@ namespace Survivors.Tests
 
         [Fact]
         public void Trap_SlowsButNeverStopsEnemies() => Assert.InRange(AbilityData.TrapSpeedFactor, 0.1f, 0.9f);
+
+        [Fact]
+        public void Slots_KeepTheirNumbers_WithTheGrenadeLast() =>
+            Assert.Equal("QERF", new string(AbilityData.All.Select(a => a.Key).ToArray()));
+
+        [Fact]
+        public void Grenade_ClearsACrowd_ButNotABrute()
+        {
+            Assert.True(AbilityData.GrenadeDamage >= EnemyData.Of(StageId.Zombies, EnemyKind.Walker).MaxHealth);
+            Assert.True(AbilityData.GrenadeDamage < EnemyData.Of(StageId.Zombies, EnemyKind.Brute).MaxHealth);
+        }
+
+        [Fact]
+        public void Grenade_CannotBlowUpThePlayersOwnFeet() =>
+            Assert.True(AbilityData.GrenadeRange > AbilityData.GrenadeRadius);
     }
 }
