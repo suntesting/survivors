@@ -58,23 +58,24 @@ namespace Survivors
             Visible = false;
         }
 
-        /// <summary>Shows the round that just ended. Call it after the XP has been banked.</summary>
-        public void Open(bool won, RoundManager round, int roundXP, int pointsToSpend, Action onContinue)
+        /// <summary>Shows the round that just ended. Call it after the win has been banked.</summary>
+        public void Open(bool won, RoundManager round, XPManager winnings, int pointsToSpend, Action onContinue)
         {
             _onContinue = onContinue;
-            _title.Text = won ? "You survived!" : "You were overrun";
+            _title.Text = won ? "YOU SURVIVED!" : "YOU'RE ELIMINATED!";
             _title.Modulate = won ? Won : Lost;
 
             foreach (Node child in _rows.GetChildren()) child.Free();
             float survived = Mathf.Min(round.ElapsedSeconds, round.RoundLengthSeconds);
             AddRow("Time survived", $"{RoundRecord.FormatTime(survived)} of {RoundRecord.FormatTime(round.RoundLengthSeconds)}");
-            AddRow("Zombies killed", round.Record.TotalKills.ToString());
+            AddRow("Enemies destroyed", round.Record.TotalKills.ToString());
             foreach (var kind in Enum.GetValues<EnemyKind>())
             {
-                AddRow($"    {kind}s", round.Record.Kills(kind).ToString(), Quiet);
+                AddRow($"    {EnemyData.Of(GameModeConfig.Instance.CurrentStage, kind).Name}", round.Record.Kills(kind).ToString(), Quiet);
             }
-            AddRow("XP earned", roundXP.ToString());
-            AddRow("Skill points earned", $"+{SkillTreeData.PointsFor(roundXP)} ({pointsToSpend} to spend)");
+            AddRow("Prize money", $"${winnings.Cash:N0}");
+            AddRow("Level reached", winnings.Progress.Level.ToString());
+            AddRow("Skill points earned", won ? $"+{SkillTreeData.PointsPerWin} ({pointsToSpend} to spend)" : "None: survive the full round");
             _upgrades.Text = round.Record.UpgradeList;
 
             _continue.Disabled = true;

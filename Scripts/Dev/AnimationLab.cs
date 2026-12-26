@@ -84,7 +84,7 @@ namespace Survivors
         public override void _Process(double delta)
         {
             _survivor.Velocity = _moving ? -_survivor.GlobalBasis.Z * 6f : Vector3.Zero;
-            _zombie.Velocity = _moving ? -_zombie.GlobalBasis.Z.Normalized() * EnemyData.Of(_kind).MoveSpeed : Vector3.Zero;
+            _zombie.Velocity = _moving ? -_zombie.GlobalBasis.Z.Normalized() * EnemyData.Of(StageId.Zombies, _kind).MoveSpeed : Vector3.Zero;
             if (!_spinning) return;
             _survivor.RotateY((float)delta);
             _zombie.RotateY((float)delta);
@@ -92,7 +92,7 @@ namespace Survivors
 
         private void ShowEnemy(EnemyKind kind)
         {
-            var next = ZombieRig.Create(kind);
+            var next = ZombieRig.Create(StageId.Zombies, kind);
             next.Position = _zombie.Position;
             next.RotationDegrees = new Vector3(0, 205, 0);
             _zombie.QueueFree();

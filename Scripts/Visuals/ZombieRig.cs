@@ -20,7 +20,7 @@ namespace Survivors
         private float _attackTime = -1f;
         private float _lopsided;
 
-        public static ZombieRig Create(EnemyKind kind) => kind switch
+        public static ZombieRig Create(StageId stage, EnemyKind kind) => kind switch
         {
             EnemyKind.Runner => new RunnerRig(),
             EnemyKind.Brute => new BruteRig(),

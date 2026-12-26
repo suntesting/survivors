@@ -6,16 +6,10 @@ using System.Linq;
 namespace Survivors
 {
     /// <summary>
-    /// Autoload singleton. Fires the 30-second upgrade-choice interruption from
-    /// GDD section 3/3.1: a fixed real-time timer in every mode, with Fast/Blitz
-    /// granting 2 upgrade picks on some/all interruptions instead of firing more
-    /// often, so every mode nets exactly 40 upgrades per player.
-    ///
-    /// Alpha scope: single local player, so "every player independently offered
-    /// a choice" collapses to one UI flow. Choices come from the stat upgrades
-    /// below, which never run out, and from SkillUpgrades, which do.
-    ///
-    /// Register as an autoload named "UpgradeManager" in project.godot.
+    /// Autoload singleton. Each time the player's XP bar fills, freezes the game and
+    /// offers one of three upgrades that last for the round. Choices come from the
+    /// stat upgrades below, which never run out, and from SkillUpgrades, which do.
+    /// In co-op, everyone freezes while the player who levelled up chooses.
     /// </summary>
     public partial class UpgradeManager : Node
     {
@@ -23,8 +17,6 @@ namespace Survivors
 
         [Signal] public delegate void UpgradeAppliedEventHandler(string upgradeId);
 
-        private Timer _timer;
-        private int _interruptionIndex = 0;
         private int _pendingOffers = 0;
         private PlayerStats _playerStats;
         private UpgradeChoiceUI _ui;
@@ -38,15 +30,7 @@ namespace Survivors
 
         public override void _Ready()
         {
-            _timer = new Timer
-            {
-                WaitTime = GameModeConfig.UpgradeIntervalSeconds,
-                OneShot = false,
-                Autostart = false
-            };
-            AddChild(_timer);
-            _timer.Timeout += OnTimerTimeout;
-
+            XPManager.Instance.LeveledUp += Offer;
             _statUpgrades = BuildStatUpgrades();
         }
 
@@ -54,20 +38,22 @@ namespace Survivors
         {
             _playerStats = playerStats;
             _ui = ui;
-            _interruptionIndex = 0;
-            _timer.Start();
+            _pendingOffers = 0;
         }
 
         public void StopForRoundEnd()
         {
-            _timer.Stop();
+            _pendingOffers = 0;
+            _playerStats = null;
         }
 
-        private void OnTimerTimeout()
+        /// <summary>Freezes the game for this many choices, one after another.</summary>
+        public void Offer(int choices)
         {
-            _interruptionIndex++;
-            _pendingOffers = GameModeConfig.Instance.UpgradesForInterruption(_interruptionIndex);
-            PresentNextOffer();
+            if (_playerStats == null || _playerStats.CurrentHealth <= 0f) return;
+            bool alreadyChoosing = _pendingOffers > 0;
+            _pendingOffers += choices;
+            if (!alreadyChoosing) PresentNextOffer();
         }
 
         private void PresentNextOffer()

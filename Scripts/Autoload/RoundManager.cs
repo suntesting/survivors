@@ -66,7 +66,7 @@ namespace Survivors
         {
             if (!IsRoundActive) return;
             IsRoundActive = false;
-            XPManager.Instance?.AwardRoundEndXP();
+            if (won) SaveManager.Instance.RecordWin(GameModeConfig.Instance.CurrentStage);
             EmitSignal(SignalName.RoundEnded, won);
         }
     }

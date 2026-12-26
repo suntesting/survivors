@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Survivors
 {
@@ -9,13 +10,24 @@ namespace Survivors
         Brute
     }
 
+    /// <summary>What an enemy does besides walking up and hitting.</summary>
+    public enum EnemyMove
+    {
+        None,
+        Leap,
+        Shoot,
+        Split,
+        Blink
+    }
+
     /// <summary>
     /// Balance numbers for one kind of enemy. PushFactor is how much of a shove it
     /// feels. Radius and Height are its collision capsule.
     /// </summary>
     public sealed record EnemyStats(
         float MaxHealth, float MoveSpeed, float ContactDamage, float AttackInterval,
-        int XPReward, float Radius, float Height, float PushFactor);
+        int XPReward, float Radius, float Height, float PushFactor,
+        string Name = "Zombie", EnemyMove Move = EnemyMove.None);
 
     /// <summary>
     /// Stats for each enemy, and which ones appear as a round goes on (GDD section
@@ -30,11 +42,25 @@ namespace Survivors
         private static readonly EnemyStats Runner = new(14f, 5.4f, 7f, 0.8f, 6, 0.35f, 1.5f, 1.2f);
         private static readonly EnemyStats Brute = new(170f, 2.1f, 28f, 1.6f, 30, 0.7f, 2.5f, 0.4f);
 
-        public static EnemyStats Of(EnemyKind kind) => kind switch
+        /// <summary>
+        /// Every stage fills the same three roles with its own monsters: Walker is the
+        /// common one, Runner the fast one and Brute the big one.
+        /// </summary>
+        private static readonly Dictionary<StageId, (EnemyStats Walker, EnemyStats Runner, EnemyStats Brute)> Casts = new()
         {
-            EnemyKind.Runner => Runner,
-            EnemyKind.Brute => Brute,
-            _ => Walker
+            [StageId.Zombies] = (Walker with { Name = "Walker" }, Runner with { Name = "Runner" }, Brute with { Name = "Brute" }),
+            [StageId.Nightfall] = (Walker with { Name = "Vampire" }, Runner with { Name = "Werewolf" }, Brute with { Name = "Elder Vampire" }),
+            [StageId.Robots] = (Walker with { Name = "Drone" }, Runner with { Name = "Buzzsaw" }, Brute with { Name = "Loader" }),
+            [StageId.Fantasy] = (Walker with { Name = "Slime" }, Runner with { Name = "Gryphon" }, Brute with { Name = "Troll" }),
+            [StageId.Aliens] = (Walker with { Name = "Little Green Man" }, Runner with { Name = "Saucer" }, Brute with { Name = "Mothership Guard" }),
+            [StageId.Cosmic] = (Walker with { Name = "Fish-man" }, Runner with { Name = "Eel" }, Brute with { Name = "Tentacle Horror" })
+        };
+
+        public static EnemyStats Of(StageId stage, EnemyKind kind) => kind switch
+        {
+            EnemyKind.Runner => Casts[stage].Runner,
+            EnemyKind.Brute => Casts[stage].Brute,
+            _ => Casts[stage].Walker
         };
 
         /// <summary>Share of new enemies that are this kind, at this fraction (0-1) of the round.</summary>

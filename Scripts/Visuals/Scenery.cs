@@ -19,7 +19,7 @@ namespace Survivors
             Steel = new("2f6b52"), SteelDark = new("234f3d"), Brick = new("5a3a33"), Window = new("d9a650");
         private static readonly Color[] CarPaint = { new("8c3b32"), new("3f627d"), new("b0a58c"), new("5b6a4a") };
 
-        public static void Build(Node3D parent)
+        public static void Build(Node3D parent, StageId stage)
         {
             AddMesh(parent, Vector3.Zero, Ground());
             AddMesh(parent, Vector3.Zero, Surroundings());

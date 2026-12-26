@@ -41,12 +41,5 @@ namespace Survivors.Tests
         [InlineData(-1f, "0:00")]
         public void Time_IsMinutesAndSeconds(float seconds, string expected) =>
             Assert.Equal(expected, RoundRecord.FormatTime(seconds));
-
-        [Theory]
-        [InlineData(9, 0)]
-        [InlineData(10, 1)]
-        [InlineData(57, 5)]
-        public void SkillPoints_AreEarnedPerFullTenXP(int xp, int expected) =>
-            Assert.Equal(expected, SkillTreeData.PointsFor(xp));
     }
 }

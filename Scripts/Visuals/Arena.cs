@@ -5,7 +5,7 @@ namespace Survivors
     /// <summary>Lighting and ground visuals shared by the game and the animation lab.</summary>
     public static class Arena
     {
-        public static void AddLighting(Node3D parent)
+        public static void AddLighting(Node3D parent, StageId stage = StageId.Zombies)
         {
             parent.AddChild(new DirectionalLight3D
             {

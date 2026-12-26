@@ -43,6 +43,7 @@ namespace Survivors.Tests
 
         [Fact]
         public void EveryEnemy_CanBeOutrun() =>
-            Assert.All(Enum.GetValues<EnemyKind>(), k => Assert.True(EnemyData.Of(k).MoveSpeed < PlayerBaseSpeed));
+            Assert.All(Enum.GetValues<StageId>().SelectMany(s => Enum.GetValues<EnemyKind>().Select(k => EnemyData.Of(s, k))),
+                e => Assert.True(e.MoveSpeed < PlayerBaseSpeed, e.Name));
     }
 }

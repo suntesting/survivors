@@ -1,62 +1,54 @@
 using Godot;
-using System.Collections.Generic;
 
 namespace Survivors
 {
     /// <summary>
-    /// Autoload singleton. Holds ONE shared, party-wide XP total for the round
-    /// (GDD sections 3 and 10 -- XP is pooled across the squad, not per-player).
-    ///
-    /// Persistence (GDD section 7): every XP gain is scaled by SaveManager's
-    /// "scholar" skill bonus as it's added, and the round's final total is handed
-    /// to SaveManager at round end to convert into banked skill points.
-    ///
-    /// Register as an autoload named "XPManager" in project.godot.
+    /// Autoload singleton. What the coins picked up in a round are worth: XP towards
+    /// the next level, and prize money for the scoreboard. Alpha has one local
+    /// player; in co-op each player gets their own LevelProgress.
     /// </summary>
     public partial class XPManager : Node
     {
+        /// <summary>Prize money per point of coin value. Only for show.</summary>
+        public const int CashPerCoinValue = 100;
+
         public static XPManager Instance { get; private set; }
 
-        [Signal] public delegate void XPChangedEventHandler(int newTotal);
-        [Signal] public delegate void RoundXPAwardedEventHandler(int totalAwarded, int playerCount);
+        /// <summary>The bar moved. Read Progress and Cash for the new values.</summary>
+        [Signal] public delegate void XPChangedEventHandler();
+        /// <summary>The bar filled up, this many times over.</summary>
+        [Signal] public delegate void LeveledUpEventHandler(int levels);
 
-        public int SharedRoundXP { get; private set; } = 0;
+        public LevelProgress Progress { get; private set; } = new();
+        public int Cash { get; private set; }
 
-        // Alpha is single-player; this list exists so the "credit every
-        // participating player" step already has the right shape for co-op later.
-        private readonly List<string> _participatingPlayerIds = new() { "local_player" };
+        // For GDScript tests, which can't see plain C# classes.
+        public int Level => Progress.Level;
+        public int CurrentXP => Progress.XP;
 
-        public override void _EnterTree()
-        {
-            Instance = this;
-        }
+        private float _fraction; // left over from the XP bonus, so small coins aren't rounded away
+
+        public override void _EnterTree() => Instance = this;
 
         public void ResetForNewRound()
         {
-            SharedRoundXP = 0;
-            EmitSignal(SignalName.XPChanged, SharedRoundXP);
+            Progress = new LevelProgress();
+            Cash = 0;
+            _fraction = 0f;
+            EmitSignal(SignalName.XPChanged);
         }
 
-        /// <summary>Call this whenever any enemy dies, regardless of which player landed the kill.</summary>
-        public void AddXP(int amount)
+        /// <summary>The player picked up a coin.</summary>
+        public void Collect(int value)
         {
-            float multiplier = SaveManager.Instance?.XPGainMultiplier ?? 1f;
-            int scaledAmount = Mathf.RoundToInt(amount * multiplier);
-            SharedRoundXP += scaledAmount;
-            EmitSignal(SignalName.XPChanged, SharedRoundXP);
-        }
-
-        /// <summary>
-        /// GDD section 3, step 5 / section 7: at round end the full shared total is
-        /// credited to every participating player and converted into banked skill
-        /// points via SaveManager.
-        /// </summary>
-        public void AwardRoundEndXP()
-        {
-            GD.Print($"[XPManager] Round ended. Crediting {SharedRoundXP} XP to {_participatingPlayerIds.Count} player(s): " +
-                      string.Join(", ", _participatingPlayerIds));
-            SaveManager.Instance?.AwardSkillPointsFromXP(SharedRoundXP);
-            EmitSignal(SignalName.RoundXPAwarded, SharedRoundXP, _participatingPlayerIds.Count);
+            if (!RoundManager.Instance.IsRoundActive) return;
+            Cash += value * CashPerCoinValue;
+            _fraction += value * SaveManager.Instance.XPGainMultiplier;
+            int xp = Mathf.FloorToInt(_fraction + 0.001f);
+            _fraction -= xp;
+            int levels = Progress.Add(xp);
+            EmitSignal(SignalName.XPChanged);
+            if (levels > 0) EmitSignal(SignalName.LeveledUp, levels);
         }
     }
 }

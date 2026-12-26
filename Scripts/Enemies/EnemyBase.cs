@@ -26,6 +26,7 @@ namespace Survivors
 
         /// <summary>Decides the stats and the model. Set before adding to the scene.</summary>
         public EnemyKind Kind = EnemyKind.Walker;
+        public StageId Stage = GameModeConfig.Instance.CurrentStage;
 
         private const float MinQuietSeconds = 5f, MaxQuietSeconds = 16f;
         private const float PushFriction = 28f;
@@ -43,7 +44,7 @@ namespace Survivors
 
         public override void _Ready()
         {
-            _stats = EnemyData.Of(Kind);
+            _stats = EnemyData.Of(Stage, Kind);
             CurrentHealth = _stats.MaxHealth;
             MoveSpeed = _stats.MoveSpeed;
             XPReward = _stats.XPReward;
@@ -63,7 +64,7 @@ namespace Survivors
             };
             AddChild(collisionShape);
 
-            _rig = ZombieRig.Create(Kind);
+            _rig = ZombieRig.Create(Stage, Kind);
             AddChild(_rig);
         }
 
@@ -179,7 +180,7 @@ namespace Survivors
         private void Die()
         {
             _isDead = true;
-            XPManager.Instance?.AddXP(XPReward);
+            Coin.Drop(GetParent<Node3D>(), GlobalPosition, XPReward);
             RoundManager.Instance?.Record.AddKill(Kind);
 
             // Leave the body behind to fall over; the rig frees itself afterwards.

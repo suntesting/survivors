@@ -3,29 +3,21 @@ using Godot;
 namespace Survivors
 {
     /// <summary>
-    /// Alpha entry point. Attached to Main.tscn (a single empty Node3D root --
-    /// the ONLY hand-authored scene file in the project; everything else is
-    /// built here in code so there's no hand-written .tscn syntax to get wrong
-    /// without the editor available to verify it -- see PlayerController.cs for
-    /// more on why).
-    ///
-    /// Flow (GDD section 7 meta-progression loop): on launch, show the skill
-    /// tree screen first so any banked points from a previous session can be
-    /// spent before playing. "Start Run" builds a fresh arena (_arenaRoot) and
-    /// starts the round. When the round ends, the arena is torn down and a summary
-    /// is shown, which leads back to the skill tree screen -- so the loop is just
-    /// "skill tree -> start run -> round ends -> summary -> skill tree" forever.
-    ///
-    /// _skillTreeUI / _hud / _upgradeUI / _summaryUI persist for the whole session as direct
-    /// children of Main; _arenaRoot (player, spawner, enemies, projectiles,
-    /// ground, lighting) is created and QueueFree()'d fresh each run.
+    /// Entry point, attached to Main.tscn (an empty root; everything else is built
+    /// in code). Title -> character select -> stage select -> round -> summary ->
+    /// skill tree -> stage select, and so on. The screens last for the whole session;
+    /// _arenaRoot holds one round and is thrown away afterwards.
     /// </summary>
     public partial class Main : Node3D
     {
-        private SkillTreeUI _skillTreeUI;
-        private HUD _hud;
-        private UpgradeChoiceUI _upgradeUI;
-        private RoundSummaryUI _summaryUI;
+        private readonly TitleScreen _title = new();
+        private readonly SettingsScreen _settings = new();
+        private readonly CharacterSelectScreen _characters = new();
+        private readonly StageSelectScreen _stages = new();
+        private readonly SkillTreeScreen _skillTree = new();
+        private readonly HUD _hud = new();
+        private readonly UpgradeChoiceUI _upgradeUI = new();
+        private readonly RoundSummaryUI _summaryUI = new();
 
         private Node3D _arenaRoot;
         private Node3D _warmUpStage;
@@ -34,25 +26,22 @@ namespace Survivors
 
         public override void _Ready()
         {
-            _skillTreeUI = new SkillTreeUI();
-            AddChild(_skillTreeUI);
-
-            _hud = new HUD();
-            AddChild(_hud);
+            foreach (var screen in new CanvasLayer[] { _hud, _title, _settings, _characters, _stages, _skillTree, _upgradeUI, _summaryUI })
+            {
+                AddChild(screen);
+            }
             _hud.Visible = false;
-
-            _upgradeUI = new UpgradeChoiceUI();
-            AddChild(_upgradeUI);
-
-            _summaryUI = new RoundSummaryUI();
-            AddChild(_summaryUI);
-
             RoundManager.Instance.RoundEnded += OnRoundEnded;
 
-            _skillTreeUI.Open(StartRun);
+            ShowTitle();
             WarmUpGraphics();
         }
 
+        private void ShowTitle() => _title.Open(ShowCharacters, () => _settings.Open(ShowTitle));
+
+        private void ShowCharacters() => _characters.Open(ShowStages, () => _skillTree.Open(ShowCharacters), ShowTitle);
+
+        private void ShowStages() => _stages.Open(StartRun, ShowCharacters);
         /// <summary>Prepares the arena's graphics behind the start screen, so the first fight doesn't stutter.</summary>
         private void WarmUpGraphics()
         {
@@ -73,17 +62,16 @@ namespace Survivors
             _arenaRoot = new Node3D();
             AddChild(_arenaRoot);
 
-            Arena.AddLighting(_arenaRoot);
-            Scenery.Build(_arenaRoot);
+            StageId stage = GameModeConfig.Instance.CurrentStage;
+            Arena.AddLighting(_arenaRoot, stage);
+            Scenery.Build(_arenaRoot, stage);
             BuildCollision(_arenaRoot);
 
             _player = new PlayerController();
             _arenaRoot.AddChild(_player);
             _player.Position = Vector3.Zero;
 
-            // GDD section 7: apply this account's banked skill-tree ranks onto the
-            // fresh PlayerStats before anything else touches it, so the 30-second
-            // in-round upgrade picks stack on top of the persistent bonuses.
+            // Before anything else touches the stats, so the round's upgrades stack on top.
             SkillTreeEffects.ApplyPersistentBonuses(_player.Stats, SaveManager.Instance);
 
             _player.Stats.HealthChanged += _hud.SetHealth;
@@ -101,7 +89,7 @@ namespace Survivors
 
         private void OnRoundEnded(bool won)
         {
-            GetTree().Paused = false; // defensive: don't let a mistimed pause carry into the skill tree screen
+            GetTree().Paused = false; // defensive: don't let a mistimed pause carry into the menus
             UpgradeManager.Instance.StopForRoundEnd();
             GD.Print(won ? "[Main] Round WON -- timer reached the end." : "[Main] Round LOST -- party wiped.");
 
@@ -113,9 +101,9 @@ namespace Survivors
             _player = null;
             _spawner = null;
 
-            // RoundManager has already banked the XP by now.
-            _summaryUI.Open(won, RoundManager.Instance, XPManager.Instance.SharedRoundXP,
-                SaveManager.Instance.AvailableSkillPoints, () => _skillTreeUI.Open(StartRun));
+            // RoundManager has already banked the win by now.
+            _summaryUI.Open(won, RoundManager.Instance, XPManager.Instance,
+                SaveManager.Instance.AvailableSkillPoints, () => _skillTree.Open(ShowStages));
         }
 
         private static void BuildCollision(Node3D parent)

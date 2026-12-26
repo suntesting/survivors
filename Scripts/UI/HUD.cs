@@ -49,9 +49,9 @@ namespace Survivors
             _timerLabel.Text = $"{minutes:00}:{seconds:00}";
         }
 
-        private void OnXPChanged(int newTotal)
+        private void OnXPChanged()
         {
-            _xpLabel.Text = $"XP: {newTotal}";
+            _xpLabel.Text = $"Level {XPManager.Instance.Level}: {XPManager.Instance.CurrentXP} / {XPManager.Instance.Progress.XPForNextLevel}";
         }
 
         public void ShowAbilities(PlayerAbilities abilities) => _abilityBar.Show(abilities);

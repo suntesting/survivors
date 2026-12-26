@@ -8,6 +8,7 @@ namespace Survivors
     /// line. Ignored in release exports.
     ///   --round-seconds=30              play short rounds
     ///   --save-file=user://other.json   use a separate save file
+    ///   --unlock-all                    open every stage and mode, without changing the save
     /// </summary>
     public static class DebugOptions
     {
@@ -19,6 +20,8 @@ namespace Survivors
 
         /// <summary>Save file override, or null to use the player's real save.</summary>
         public static string SaveFile => Find("--save-file=");
+
+        public static bool UnlockAll => Find("--unlock-all") != null;
 
         private static string Find(string prefix)
         {
