@@ -1,10 +1,13 @@
-# In-engine check that progress survives a restart. Needs two launches sharing a
+# In-engine check that progress survives a restart, and that a save from before
+# classes existed is converted. Needs three launches sharing a
 # throwaway save file, so the player's real save is never touched:
 #   godot --path . --headless --script res://Tests/smoke_save.gd -- --save-file=user://smoke-save.json --round-seconds=2 --phase=play
-#   (same again with --phase=reload)
+#   (same again with --phase=reload, then --phase=upgrade)
 extends SceneTree
 
 const SAVE_FILE := "user://smoke-save.json"
+const BACKUP := SAVE_FILE + ".v1-backup"
+const OLD_SAVE := "{\"AvailableSkillPoints\":85,\"LifetimeXPEarned\":900,\"NodeRanks\":{\"vitality\":3,\"scholar\":1}}"
 
 
 func _initialize() -> void:
@@ -20,9 +23,15 @@ func _run() -> void:
 	var problem: String
 	if args.has("--phase=play"):
 		problem = await _play()
-	else:
+	elif args.has("--phase=reload"):
 		problem = await _reload()
+		var file := FileAccess.open(SAVE_FILE, FileAccess.WRITE)
+		file.store_string(OLD_SAVE)
+		file.close()
+	else:
+		problem = _upgraded()
 		DirAccess.remove_absolute(SAVE_FILE)
+		DirAccess.remove_absolute(BACKUP)
 	_finish(problem)
 
 
@@ -65,6 +74,17 @@ func _reload() -> String:
 		if label.text == "HP: 115 / 115":
 			return ""
 	return "HUD does not show the Vitality bonus (HP: 115 / 115)"
+
+
+# Bought ranks move to the Soldier, unspent points do not, and the old file is kept.
+func _upgraded() -> String:
+	var save := root.get_node("SaveManager")
+	if save.AvailableSkillPoints != 0 or save.GetRank("vitality") != 3 or save.PointsInvested != 5:
+		return "the old save became %d points, Vitality %d, %d invested" % [
+			save.AvailableSkillPoints, save.GetRank("vitality"), save.PointsInvested]
+	if FileAccess.get_file_as_string(BACKUP) != OLD_SAVE:
+		return "the old save was not backed up"
+	return ""
 
 
 func _check(save: Node) -> String:

@@ -5,8 +5,8 @@
     (1) does the C# project compile, and (2) does Godot boot the main scene
     headless for a few frames without printing any ERROR: lines. Then
     (3) starts a run and plays through its main moments (Tests/smoke_play.gd), and
-    (4) checks progress survives a restart (Tests/smoke_save.gd), and (5) plays every
-    stage and converts an old save (Tests/smoke_stages.gd).
+    (4) checks progress survives a restart (Tests/smoke_save.gd), and that an old save is converted, and
+    (5) plays every stage (Tests/smoke_stages.gd).
 
 .DESCRIPTION
     Run this after any code change instead of repeating "dotnet build" and the
@@ -83,6 +83,7 @@ Write-Host "`n== 4/5: Godot headless save test ==" -ForegroundColor Cyan
 $saveArgs = @("--script", "res://Tests/smoke_save.gd", "--", "--save-file=user://smoke-save.json", "--round-seconds=2")
 Invoke-GodotCheck "SAVE TEST (play)" ($saveArgs + "--phase=play")
 Invoke-GodotCheck "SAVE TEST (reload)" ($saveArgs + "--phase=reload")
+Invoke-GodotCheck "SAVE TEST (upgrade)" ($saveArgs + "--phase=upgrade")
 
 Write-Host "`n== 5/5: Godot headless stage test ==" -ForegroundColor Cyan
 Invoke-GodotCheck "STAGE TEST" @("--fixed-fps", "60", "--script", "res://Tests/smoke_stages.gd", "--", "--save-file=user://smoke-stages.json", "--unlock-all")

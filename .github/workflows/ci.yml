@@ -96,7 +96,7 @@ jobs:
       - name: Headless save test
         run: |
           set -e
-          for PHASE in play reload; do
+          for PHASE in play reload upgrade; do
             OUTPUT=$("$GODOT_BIN" --path . --headless --script res://Tests/smoke_save.gd -- --save-file=user://smoke-save.json --round-seconds=2 --phase=$PHASE 2>&1) && STATUS=0 || STATUS=$?
             echo "$OUTPUT"
             if [ "$STATUS" -ne 0 ] || echo "$OUTPUT" | grep -q "ERROR:" || ! echo "$OUTPUT" | grep -qF "[smoke_save] OK"; then
@@ -104,3 +104,13 @@ jobs:
               exit 1
             fi
           done
+
+      - name: Headless stage test
+        run: |
+          set -e
+          OUTPUT=$("$GODOT_BIN" --path . --headless --fixed-fps 60 --script res://Tests/smoke_stages.gd -- --save-file=user://smoke-stages.json --unlock-all 2>&1) && STATUS=0 || STATUS=$?
+          echo "$OUTPUT"
+          if [ "$STATUS" -ne 0 ] || echo "$OUTPUT" | grep -q "ERROR:" || ! echo "$OUTPUT" | grep -qF "[smoke_stages] OK"; then
+            echo "STAGE TEST FAILED (exit $STATUS) -- see the output above."
+            exit 1
+          fi
