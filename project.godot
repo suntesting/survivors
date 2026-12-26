@@ -25,6 +25,11 @@ UpgradeManager="*res://Scripts/Autoload/UpgradeManager.cs"
 Sfx="*res://Scripts/Audio/Sfx.cs"
 GameSettings="*res://Scripts/Autoload/GameSettings.cs"
 
+[display]
+
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
 [dotnet]
 
 project/assembly_name="Survivors"

@@ -17,6 +17,7 @@ namespace Survivors
         // 1 (never written) had one shared tree, paid per XP. 2 has a tree per class, paid per win.
         private const int CurrentVersion = 2;
         private static readonly string SavePath = DebugOptions.SaveFile ?? "user://save.json";
+        private static readonly string TempPath = SavePath + ".new";
 
         /// <summary>Points were earned or spent, or another class was chosen.</summary>
         [Signal] public delegate void SkillPointsChangedEventHandler(int available);
@@ -108,28 +109,37 @@ namespace Survivors
             return progress;
         }
 
-        private void Save() => Write(SavePath, JsonSerializer.Serialize(_data));
+        // Written beside the real save and then swapped in, so a crash can't leave half a file.
+        private void Save()
+        {
+            if (!Write(TempPath, JsonSerializer.Serialize(_data))) return;
+            var error = DirAccess.RenameAbsolute(ProjectSettings.GlobalizePath(TempPath), ProjectSettings.GlobalizePath(SavePath));
+            if (error != Error.Ok) GD.PrintErr($"[SaveManager] Failed to replace {SavePath}: {error}");
+        }
 
-        private static void Write(string path, string text)
+        private static bool Write(string path, string text)
         {
             var file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Write);
             if (file == null)
             {
                 GD.PrintErr($"[SaveManager] Failed to open {path} for writing: {Godot.FileAccess.GetOpenError()}");
-                return;
+                return false;
             }
-            file.StoreString(text);
+            bool written = file.StoreString(text);
             file.Close();
+            return written;
         }
 
         private void Load()
         {
-            if (!Godot.FileAccess.FileExists(SavePath))
+            // Only the new file is there if the game was cut off in the middle of swapping them.
+            string path = Godot.FileAccess.FileExists(SavePath) ? SavePath : TempPath;
+            if (!Godot.FileAccess.FileExists(path))
             {
                 GD.Print("[SaveManager] No save file yet, starting fresh.");
                 return;
             }
-            string json = Godot.FileAccess.GetFileAsString(SavePath);
+            string json = Godot.FileAccess.GetFileAsString(path);
             try
             {
                 _data = JsonSerializer.Deserialize<SaveData>(json) ?? new SaveData();

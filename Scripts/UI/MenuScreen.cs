@@ -6,18 +6,18 @@ namespace Survivors
     /// <summary>
     /// Base for the full-window screens. Fills the window with a studio backdrop and
     /// holds the content in Root, which has the shared theme. Screens are laid out
-    /// for 1152x648 and scaled to fit the window. Esc calls OnEscape. Hidden until shown.
+    /// for 1152x648; the project's stretch setting scales them to the window. Esc calls
+    /// OnEscape. Hidden until shown.
     /// </summary>
     public abstract partial class MenuScreen : CanvasLayer
     {
-        private static readonly Vector2 DesignSize = new(1152, 648);
-
         /// <summary>Full-window control to put the screen's content in.</summary>
         protected Control Root { get; private set; }
 
         public override void _Ready()
         {
             Root = new Control { Theme = MenuTheme.Theme };
+            Root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             AddChild(Root);
             var backdrop = MakeBackdrop();
             backdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -25,8 +25,6 @@ namespace Survivors
             Build();
             Visible = false;
             VisibilityChanged += OnVisibilityChanged;
-            GetViewport().SizeChanged += FitWindow;
-            FitWindow();
         }
 
         /// <summary>Creates the content, once.</summary>
@@ -45,15 +43,6 @@ namespace Survivors
             if (!Visible || !@event.IsActionPressed("ui_cancel")) return;
             var viewport = GetViewport();
             if (OnEscape()) viewport.SetInputAsHandled();
-        }
-
-        private void FitWindow()
-        {
-            Vector2 window = GetViewport().GetVisibleRect().Size;
-            float scale = Mathf.Min(window.X / DesignSize.X, window.Y / DesignSize.Y);
-            if (scale <= 0f) return; // minimised
-            Scale = new Vector2(scale, scale);
-            Root.Size = window / scale;
         }
 
         private void OnVisibilityChanged()

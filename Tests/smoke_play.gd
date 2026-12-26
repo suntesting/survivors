@@ -116,9 +116,12 @@ func _play() -> String:
 	# Dying plays out for a moment, then leads to the summary and the skill tree.
 	var round_manager := root.get_node("RoundManager")
 	_find("IsDead").Stats.TakeDamage(1e9)
+	var died_at: float = round_manager.ElapsedSeconds
 	await _wait(10)
 	if not round_manager.IsRoundActive:
 		return "the round ended before the death animation could play"
+	if round_manager.ElapsedSeconds != died_at:
+		return "the clock kept running after death, so it could still turn into a win"
 	await _wait(120)
 	if round_manager.IsRoundActive or not _visible_text().has("YOU'RE ELIMINATED!"):
 		return "dying did not show the round summary"

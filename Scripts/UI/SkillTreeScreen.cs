@@ -12,21 +12,19 @@ namespace Survivors
     /// </summary>
     public partial class SkillTreeScreen : MenuScreen
     {
-        private const float BaseWidth = 1152f, BaseHeight = 648f;
         private const float ColumnWidth = 360f, ColumnGap = 18f, CardHeight = 84f, LinkHeight = 10f;
 
         private sealed record Card(SkillNodeDefinition Node, PanelContainer Panel, Button Button,
             List<Panel> Pips, Label Reason, ColorRect Link);
 
         private Action _onDone;
-        private float _k = 1f; // how much bigger than the base layout
         private Control _content, _confirm, _celebration;
         private Label _spend, _invested, _progressText, _confirmText;
         private ProgressBar _progress;
         private Button _reset;
         private readonly List<Card> _cards = new();
 
-        protected override void Build() => GetViewport().SizeChanged += () => { if (Visible) Rebuild(); };
+        protected override void Build() { } // built for the selected class each time it opens
 
         public void Open(Action onDone)
         {
@@ -81,12 +79,8 @@ namespace Survivors
 
         // ---- Layout ----
 
-        private int Px(float size) => Mathf.RoundToInt(size * _k);
-
         private void Rebuild()
         {
-            var window = GetViewport().GetVisibleRect().Size;
-            _k = Mathf.Max(1f, Mathf.Min(window.X / BaseWidth, window.Y / BaseHeight));
             if (_content != null)
             {
                 Root.RemoveChild(_content); // at once, so old buttons can't be found by name
@@ -103,12 +97,12 @@ namespace Survivors
             BuildHeader(page);
 
             string classId = SaveManager.Instance.SelectedClass;
-            var columns = Box(new HBoxContainer(), ColumnGap);
+            var columns = Box(new HBoxContainer(), (int)ColumnGap);
             page.AddChild(columns);
             foreach (var branch in SkillTreeData.For(classId).GroupBy(n => n.Branch))
             {
                 var column = Box(new VBoxContainer(), 0);
-                column.CustomMinimumSize = new Vector2(Px(ColumnWidth), Px(24 + 5 * CardHeight + 4 * LinkHeight));
+                column.CustomMinimumSize = new Vector2(ColumnWidth, 24 + 5 * CardHeight + 4 * LinkHeight);
                 columns.AddChild(column);
                 column.AddChild(Text(branch.Key.ToUpperInvariant(), 18, MenuTheme.Cyan, centred: true));
                 ColorRect link = null;
@@ -118,7 +112,7 @@ namespace Survivors
                     {
                         link = new ColorRect
                         {
-                            CustomMinimumSize = new Vector2(Px(6), Px(LinkHeight)),
+                            CustomMinimumSize = new Vector2(6, LinkHeight),
                             SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter
                         };
                         column.AddChild(link);
@@ -132,11 +126,11 @@ namespace Survivors
             var footer = Box(new HBoxContainer(), 16);
             footer.Alignment = BoxContainer.AlignmentMode.Center;
             page.AddChild(footer);
-            _reset = MakeButton("Reset", AskReset, Px(18));
-            var done = MakeButton("Done", Done, Px(18));
+            _reset = MakeButton("Reset", AskReset, 18);
+            var done = MakeButton("Done", Done, 18);
             foreach (var button in new[] { _reset, done })
             {
-                button.CustomMinimumSize = new Vector2(Px(180), Px(40));
+                button.CustomMinimumSize = new Vector2(180, 40);
                 Pad(button, 6);
                 footer.AddChild(button);
             }
@@ -151,13 +145,13 @@ namespace Survivors
             page.AddChild(header);
 
             var title = Box(new VBoxContainer(), 0);
-            title.CustomMinimumSize = new Vector2(Px(ColumnWidth), 0);
+            title.CustomMinimumSize = new Vector2(ColumnWidth, 0);
             header.AddChild(title);
             title.AddChild(Text("SKILL TREE", 30, MenuTheme.Gold));
             title.AddChild(Text(ClassData.Find(SaveManager.Instance.SelectedClass).Name + ": permanent upgrades", 14, MenuTheme.Quiet));
 
             var points = Box(new VBoxContainer(), 0);
-            points.CustomMinimumSize = new Vector2(Px(ColumnWidth), 0);
+            points.CustomMinimumSize = new Vector2(ColumnWidth, 0);
             header.AddChild(points);
             _spend = Text("", 26, MenuTheme.Gold, centred: true);
             _invested = Text("", 14, MenuTheme.Quiet, centred: true);
@@ -165,12 +159,12 @@ namespace Survivors
             points.AddChild(_invested);
 
             var stage = Box(new VBoxContainer(), 4);
-            stage.CustomMinimumSize = new Vector2(Px(ColumnWidth), 0);
+            stage.CustomMinimumSize = new Vector2(ColumnWidth, 0);
             stage.Alignment = BoxContainer.AlignmentMode.Center;
             header.AddChild(stage);
             _progressText = Text("", 15, MenuTheme.Text, centred: true);
             stage.AddChild(_progressText);
-            _progress = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(0, Px(14)) };
+            _progress = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(0, 14) };
             _progress.AddThemeStyleboxOverride("background", MenuTheme.Box(MenuTheme.Panel, MenuTheme.Quiet.Darkened(0.4f), 1, 6, 0));
             _progress.AddThemeStyleboxOverride("fill", MenuTheme.Box(MenuTheme.Pink, MenuTheme.Gold, 1, 6, 0));
             stage.AddChild(_progress);
@@ -178,14 +172,14 @@ namespace Survivors
 
         private Card BuildCard(SkillNodeDefinition node, ColorRect link)
         {
-            var panel = new PanelContainer { CustomMinimumSize = new Vector2(Px(ColumnWidth), Px(CardHeight)) };
+            var panel = new PanelContainer { CustomMinimumSize = new Vector2(ColumnWidth, CardHeight) };
             var rows = Box(new VBoxContainer(), 1);
             panel.AddChild(rows);
 
             var top = Box(new HBoxContainer(), 8);
             rows.AddChild(top);
             string cost = node.CostPerRank == 1 ? "1 point" : $"{node.CostPerRank} points";
-            var button = MakeButton($"{node.DisplayName}  ({cost}{(node.MaxRank > 1 ? " a rank" : "")})", () => Buy(node.Id), Px(15));
+            var button = MakeButton($"{node.DisplayName}  ({cost}{(node.MaxRank > 1 ? " a rank" : "")})", () => Buy(node.Id), 15);
             button.Alignment = HorizontalAlignment.Left;
             button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             Pad(button, 3);
@@ -199,9 +193,9 @@ namespace Survivors
             if (node.IsAbility) pipRow.AddChild(Text("ABILITY", 12, MenuTheme.Gold));
             for (int i = 0; i < node.MaxRank; i++)
             {
-                var holder = new Control { CustomMinimumSize = new Vector2(Px(node.IsAbility ? 20 : 12), Px(node.IsAbility ? 20 : 12)) };
+                var holder = new Control { CustomMinimumSize = new Vector2(node.IsAbility ? 20 : 12, node.IsAbility ? 20 : 12) };
                 holder.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-                float side = Px(node.IsAbility ? 14 : 12);
+                float side = node.IsAbility ? 14 : 12;
                 var pip = new Panel { Size = Vector2.One * side, MouseFilter = Control.MouseFilterEnum.Ignore };
                 pip.Position = (holder.CustomMinimumSize - pip.Size) / 2f;
                 pip.PivotOffset = pip.Size / 2f;
@@ -233,11 +227,11 @@ namespace Survivors
             rows.AddChild(buttons);
             foreach (var button in new[]
             {
-                MakeButton("Yes, give them back", Reset, Px(18)),
-                MakeButton("Cancel", () => _confirm.Visible = false, Px(18))
+                MakeButton("Yes, give them back", Reset, 18),
+                MakeButton("Cancel", () => _confirm.Visible = false, 18)
             })
             {
-                button.CustomMinimumSize = new Vector2(Px(200), 0);
+                button.CustomMinimumSize = new Vector2(200, 0);
                 buttons.AddChild(button);
             }
         }
@@ -277,9 +271,9 @@ namespace Survivors
                 Color border = node.IsAbility ? MenuTheme.Gold : MenuTheme.PanelLight.Lightened(0.15f);
                 if (maxed) (fill, border) = (new Color("1d3a2c"), node.IsAbility ? MenuTheme.Gold : MenuTheme.Good);
                 else if (locked) (fill, border) = (fill.Darkened(0.35f), border.Darkened(0.5f));
-                var style = MenuTheme.Box(fill, border, node.IsAbility ? Px(3) : Px(1), Px(node.IsAbility ? 14 : 8), 0);
+                var style = MenuTheme.Box(fill, border, node.IsAbility ? 3 : 1, node.IsAbility ? 14 : 8, 0);
                 (style.ContentMarginLeft, style.ContentMarginRight, style.ContentMarginTop, style.ContentMarginBottom) =
-                    (Px(10), Px(10), Px(5), Px(4));
+                    (10, 10, 5, 4);
                 card.Panel.AddThemeStyleboxOverride("panel", style);
                 card.Button.AddThemeColorOverride("font_disabled_color", maxed ? MenuTheme.Good : MenuTheme.Quiet.Darkened(locked ? 0.25f : 0f));
 
@@ -300,7 +294,7 @@ namespace Survivors
             _celebration?.QueueFree();
             var layer = Fill(new Control { MouseFilter = Control.MouseFilterEnum.Ignore }, _content);
             _celebration = layer;
-            var window = GetViewport().GetVisibleRect().Size;
+            Vector2 window = Root.Size;
 
             var colours = new[] { MenuTheme.Gold, MenuTheme.Pink, MenuTheme.Cyan, MenuTheme.Good };
             for (int i = 0; i < 120; i++)
@@ -308,21 +302,21 @@ namespace Survivors
                 var bit = new ColorRect
                 {
                     Color = colours[i % colours.Length],
-                    Size = new Vector2(Px(8), Px(14)),
-                    Position = new Vector2(GD.Randf() * window.X, -Px(20) - GD.Randf() * window.Y * 0.5f),
+                    Size = new Vector2(8, 14),
+                    Position = new Vector2(GD.Randf() * window.X, -20 - GD.Randf() * window.Y * 0.5f),
                     Rotation = GD.Randf() * Mathf.Tau,
                     MouseFilter = Control.MouseFilterEnum.Ignore
                 };
                 layer.AddChild(bit);
                 var fall = bit.CreateTween();
                 float seconds = 2f + GD.Randf() * 1.5f;
-                fall.TweenProperty(bit, "position", bit.Position + new Vector2((GD.Randf() - 0.5f) * Px(200), window.Y * 1.6f), seconds);
+                fall.TweenProperty(bit, "position", bit.Position + new Vector2((GD.Randf() - 0.5f) * 200, window.Y * 1.6f), seconds);
                 fall.Parallel().TweenProperty(bit, "rotation", bit.Rotation + (GD.Randf() - 0.5f) * 20f, seconds);
             }
 
             var centre = Fill(new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }, layer);
             var banner = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-            banner.AddThemeStyleboxOverride("panel", MenuTheme.Box(MenuTheme.Panel, MenuTheme.Gold, Px(6), Px(18), Px(28)));
+            banner.AddThemeStyleboxOverride("panel", MenuTheme.Box(MenuTheme.Panel, MenuTheme.Gold, 6, 18, 28));
             centre.AddChild(banner);
             var rows = Box(new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }, 6);
             banner.AddChild(rows);
@@ -339,11 +333,11 @@ namespace Survivors
 
         // ---- Small helpers ----
 
-        private Label Text(string text, int size, Color color, bool centred = false) => MakeLabel(text, Px(size), color, centred);
+        private Label Text(string text, int size, Color color, bool centred = false) => MakeLabel(text, size, color, centred);
 
-        private T Box<T>(T box, float separation) where T : BoxContainer
+        private T Box<T>(T box, int separation) where T : BoxContainer
         {
-            box.AddThemeConstantOverride("separation", Px(separation));
+            box.AddThemeConstantOverride("separation", separation);
             return box;
         }
 
@@ -360,8 +354,8 @@ namespace Survivors
             foreach (string state in new[] { "normal", "hover", "pressed", "focus", "disabled" })
             {
                 var style = (StyleBoxFlat)MenuTheme.Theme.GetStylebox(state, "Button").Duplicate();
-                style.ContentMarginTop = style.ContentMarginBottom = Px(vertical);
-                style.ContentMarginLeft = style.ContentMarginRight = Px(10);
+                style.ContentMarginTop = style.ContentMarginBottom = vertical;
+                style.ContentMarginLeft = style.ContentMarginRight = 10;
                 button.AddThemeStyleboxOverride(state, style);
             }
         }

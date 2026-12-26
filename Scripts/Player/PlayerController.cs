@@ -274,6 +274,7 @@ namespace Survivors
         private void OnDied()
         {
             IsDead = true;
+            RoundManager.Instance.PlayerDown();
             _rig.PlayDeath(removeCorpse: false);
             Sfx.Play(SoundId.PlayerDeath, GlobalPosition);
             // Let the fall play out before the round ends and the arena is torn down.

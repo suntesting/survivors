@@ -28,6 +28,8 @@ namespace Survivors
             ? Mathf.Clamp(ElapsedSeconds / RoundLengthSeconds, 0f, 1f)
             : 0f;
 
+        private bool _playerDown;
+
         public override void _EnterTree()
         {
             Instance = this;
@@ -35,7 +37,7 @@ namespace Survivors
 
         public override void _Process(double delta)
         {
-            if (!IsRoundActive) return;
+            if (!IsRoundActive || _playerDown) return;
 
             ElapsedSeconds += (float)delta;
             EmitSignal(SignalName.TimeRemainingChanged, Mathf.Max(0f, RoundLengthSeconds - ElapsedSeconds));
@@ -51,10 +53,14 @@ namespace Survivors
             RoundLengthSeconds = DebugOptions.RoundSeconds ?? GameModeConfig.Instance.RoundLengthSeconds;
             ElapsedSeconds = 0f;
             Record = new RoundRecord();
+            _playerDown = false;
             IsRoundActive = true;
             XPManager.Instance?.ResetForNewRound();
             EmitSignal(SignalName.RoundStarted);
         }
+
+        /// <summary>The player died. Stops the clock, so running it out during the death animation isn't a win.</summary>
+        public void PlayerDown() => _playerDown = true;
 
         /// <summary>Alpha is single-player, so the lone player dying ends the round -- the shape matches "party wiped" for later co-op.</summary>
         public void PlayerWiped()
