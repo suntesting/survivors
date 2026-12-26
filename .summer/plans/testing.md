@@ -26,8 +26,10 @@ dotnet test
 ```
 
 **What it covers right now:**
-- `Tests/RoundModeMathTests.cs` — the GDD section 9.1 spawn-rate multipliers (1.0x / 1.333x / 2.0x for Standard/Fast/Blitz), the GDD section 3.1 upgrade cadence (30-second interruptions, Fast doubling every 3rd, Blitz always doubling), and the invariant that all three modes net exactly 40 total upgrades per player.
-- `Tests/SkillTreeDataTests.cs` — **new (2026-08-22).** GDD section 7 skill-tree data: every node has a positive max rank and cost, node ids are unique, `Find` works for known/unknown ids, and the total cost to max the whole tree is pinned to 17 points as a regression guard (deliberately update that expected value if the tree itself changes).
+- `Tests/RoundModeMathTests.cs`: round lengths and spawn rates of each mode (GDD section 9.1).
+- `Tests/SkillTreeDataTests.cs`: each playable class's tree is sane, every node can be reached, and it is big enough to open every stage.
+- `Tests/StageDataTests.cs`: stages open 10 points apart, and a full round gives about 40 levels.
+- The other files there cover enemies, skills, arena layout, pathfinding, sounds and round records.
 
 If a future change to this math breaks any of those, `dotnet test` fails immediately and tells you exactly which assumption broke.
 
@@ -49,6 +51,12 @@ It runs `dotnet build`, and if that succeeds, launches the Godot .NET build head
 It defaults to looking for Godot at `Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe` right next to it (matching where you extracted it) — pass `-GodotExe <path>` if you ever move it. Always use the `_console.exe` build: the plain one's output can't be captured reliably, and the test now fails if it sees no output from Godot.
 
 It then runs `Tests/smoke_play.gd` inside the engine, which starts a run, shoots, kills a zombie, takes an upgrade, dodges, uses all three skills, meets each kind of enemy, takes every skill upgrade and dies, then checks the round summary and that the sounds for all of that were played. It fails if any step goes wrong or any error is printed. Last, `Tests/smoke_save.gd` plays a 2-second round, buys a Vitality rank, restarts the game and checks the points and bonus are still there. It uses its own throwaway save file.
+
+It then runs `Tests/smoke_save.gd` three times (progress survives a restart, old saves are converted) and `Tests/smoke_stages.gd`, which plays every stage from the menus.
+
+**Trying the later stages:** add `-- --unlock-all` to open every stage and mode without changing the save.
+
+**Looking for visual problems:** `Tests/capture.gd` takes a burst of screenshots; its options are described at the top of the file.
 
 **Short rounds for manual testing:** add `-- --round-seconds=30` to the end of the Godot command to play 30-second rounds. The real mode lengths are unchanged, and release exports ignore the option.
 
