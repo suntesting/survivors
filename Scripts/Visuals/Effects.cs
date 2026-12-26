@@ -53,6 +53,9 @@ namespace Survivors
             tween.TweenCallback(Callable.From(disc.QueueFree));
         }
 
+        /// <summary>A new enemy being sent in.</summary>
+        public static void Arrive(Node3D parent, Vector3 position, Color color) => Ring(parent, position, color, 1.5f, 0.45f);
+
         /// <summary>Something vanishing, or appearing out of nowhere.</summary>
         public static void Puff(Node3D parent, Vector3 position, Color color)
         {
@@ -114,6 +117,7 @@ namespace Survivors
             stage.AddChild(shadow);
             shadow.GlobalPosition = ahead;
             Marker(stage, ahead, 0.3f, Colors.White, 1f);
+            Studio.WarmUp(stage, ahead);
             var zombie = new ZombieRig();
             stage.AddChild(zombie);
             zombie.GlobalPosition = ahead;
