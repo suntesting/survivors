@@ -14,7 +14,6 @@ namespace Survivors
     public partial class Sfx : Node
     {
         private const int WorldVoices = 24, MenuVoices = 4;
-        private const string SettingsFile = "user://settings.cfg";
         private const int MasterBus = 0;
 
         // Added to every rule below: raises or lowers the whole mix.
@@ -191,22 +190,20 @@ namespace Survivors
             return sounds;
         }
 
+        // GameSettings shares the file, so it does the reading and writing.
         private static void LoadSettings()
         {
-            var file = new ConfigFile();
-            if (DebugOptions.SaveFile != null || file.Load(SettingsFile) != Error.Ok) return;
+            var file = GameSettings.Read();
+            if (file == null) return;
             Volume = (float)file.GetValue("sound", "volume", 1f);
             AudioServer.SetBusMute(MasterBus, (bool)file.GetValue("sound", "muted", false));
         }
 
         /// <summary>Tests, which use their own save file, leave the player's settings alone.</summary>
-        public static void SaveSettings()
+        public static void SaveSettings() => GameSettings.Write(file =>
         {
-            if (DebugOptions.SaveFile != null) return;
-            var file = new ConfigFile();
             file.SetValue("sound", "volume", Volume);
             file.SetValue("sound", "muted", AudioServer.IsBusMute(MasterBus));
-            file.Save(SettingsFile);
-        }
+        });
     }
 }

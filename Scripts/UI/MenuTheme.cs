@@ -36,6 +36,16 @@ namespace Survivors
             theme.SetColor("font_color", "Button", Text);
             theme.SetColor("font_hover_color", "Button", Gold);
             theme.SetColor("font_disabled_color", "Button", Quiet.Darkened(0.3f));
+            // Toggle buttons (settings, round length) stay lit while chosen.
+            theme.SetStylebox("hover_pressed", "Button", Box(Pink, Gold));
+            theme.SetColor("font_pressed_color", "Button", Colors.White);
+            theme.SetColor("font_hover_pressed_color", "Button", Colors.White);
+            theme.SetColor("font_focus_color", "Button", Text);
+            theme.SetStylebox("slider", "HSlider", Box(PanelLight, Cyan, 1, 5, 5));
+            theme.SetStylebox("grabber_area", "HSlider", Box(Pink, Pink, 0, 5, 5));
+            theme.SetStylebox("grabber_area_highlight", "HSlider", Box(Gold, Gold, 0, 5, 5));
+            theme.SetStylebox("background", "ProgressBar", Box(Night, Quiet.Darkened(0.4f), 1, 4, 0));
+            theme.SetStylebox("fill", "ProgressBar", Box(Gold, Gold, 0, 4, 0));
             return theme;
         }
     }
