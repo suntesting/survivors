@@ -3,7 +3,7 @@ using Godot;
 namespace Survivors
 {
     /// <summary>A gaunt, pale zombie in a red hood that sprints bent double, arms trailing behind.</summary>
-    public partial class RunnerRig : ZombieRig
+    public partial class RunnerRig : HumanoidRig
     {
         private static readonly Color Pale = new("b9c4a4"), PaleDark = new("8f9b7c"), Hood = new("a8322c"),
             HoodDark = new("7c2522"), Shorts = new("2b2f3a"), RedEyes = new("ff5a3c");

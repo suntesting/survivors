@@ -8,7 +8,7 @@ namespace Survivors
     /// </summary>
     public static class Effects
     {
-        private static readonly Color Dust = new("a49a86"), Spark = new("ffd257"), Ichor = new("6f9c3a");
+        private static readonly Color Dust = new("a49a86"), Spark = new("ffd257");
 
         public static void MuzzleFlash(Node3D parent, Vector3 position)
         {
@@ -23,17 +23,44 @@ namespace Survivors
             Sfx.Play(SoundId.BulletHit, position);
         }
 
-        public static void EnemyHit(Node3D parent, Vector3 position)
+        public static void EnemyHit(Node3D parent, Vector3 position, Color blood)
         {
-            Burst(parent, position, Ichor, 7, 3f, 0.08f, 0.35f);
+            Burst(parent, position, blood, 7, 3f, 0.08f, 0.35f);
             Sfx.Play(SoundId.EnemyHit, position);
         }
 
-        public static void EnemyDeath(Node3D parent, Vector3 position, float voicePitch = 1f)
+        /// <summary>A burst of blood, or whatever it has instead, and dark remains that fly up and out if it leaves any.</summary>
+        public static void EnemyDeath(Node3D parent, Vector3 position, Color blood, Color? remains, SoundId cry, float pitch)
         {
-            Burst(parent, position, Ichor, 18, 4.5f, 0.12f, 0.55f);
-            Sfx.Play(SoundId.EnemyDeath, position, voicePitch);
+            Burst(parent, position, blood, 18, 4.5f, 0.12f, 0.55f);
+            if (remains is Color color) Burst(parent, position, color, 10, 7f, 0.17f, 0.8f, glow: 0f);
+            Sfx.Play(cry, position, pitch);
         }
+
+        /// <summary>A ring closing in on an enemy that is about to do something.</summary>
+        public static void Warn(Node3D parent, Vector3 position, Color color, float seconds) =>
+            Ring(parent, position, color, 0.35f, seconds, startRadius: 1.7f);
+
+        /// <summary>A growing patch of light on the ground where something is about to land.</summary>
+        public static void Marker(Node3D parent, Vector3 position, float diameter, Color color, float seconds)
+        {
+            var disc = LowPoly.SoftDisc(diameter, new Color(color, 0.8f));
+            parent.AddChild(disc);
+            disc.GlobalPosition = new Vector3(position.X, 0.045f, position.Z);
+            disc.Scale = Vector3.One * 0.4f;
+            var tween = disc.CreateTween();
+            tween.TweenProperty(disc, "scale", Vector3.One, seconds);
+            tween.TweenCallback(Callable.From(disc.QueueFree));
+        }
+
+        /// <summary>Something vanishing, or appearing out of nowhere.</summary>
+        public static void Puff(Node3D parent, Vector3 position, Color color)
+        {
+            Ring(parent, position, color, 1.6f, 0.3f);
+            Burst(parent, position + Vector3.Up, color.Darkened(0.6f), 14, 4f, 0.2f, 0.5f, glow: 0f);
+        }
+
+        public static void ShotBurst(Node3D parent, Vector3 position, Color color) => Burst(parent, position, color, 8, 4f, 0.09f, 0.3f, glow: 1f);
 
         public static void Dodge(Node3D parent, Vector3 position)
         {
@@ -86,6 +113,7 @@ namespace Survivors
             var shadow = LowPoly.BlobShadow(0.3f);
             stage.AddChild(shadow);
             shadow.GlobalPosition = ahead;
+            Marker(stage, ahead, 0.3f, Colors.White, 1f);
             var zombie = new ZombieRig();
             stage.AddChild(zombie);
             zombie.GlobalPosition = ahead;
