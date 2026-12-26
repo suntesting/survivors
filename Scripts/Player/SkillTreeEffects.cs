@@ -26,6 +26,15 @@ namespace Survivors
             stats.DamageMultiplier *= 1f + 0.10f * marksmanship;
             stats.DodgeCooldownSeconds *= 1f - 0.08f * reflexes;
             stats.FireRateMultiplier *= 1f + 0.08f * triggerDiscipline;
+            stats.CooldownMultiplier *= 1f - 0.04f * save.GetRank("tinkerer");
+            stats.PickupRange *= 1f + 0.30f * save.GetRank("magnet");
+
+            // Abilities.
+            if (save.GetRank("piercing") > 0) stats.ShotPierce = 1;
+            if (save.GetRank("double_roll") > 0) stats.DodgeCharges = 2;
+            if (save.GetRank("second_wind") > 0) stats.HasSecondWind = true;
+            if (save.GetRank("head_start") > 0) stats.Skills.Take(SkillUpgrades.TurretCountId);
+            if (save.GetRank("grenade") > 0) stats.HasGrenade = true;
 
             // "scholar" (XP gain) isn't a PlayerStats field -- XPManager consults
             // SaveManager.XPGainMultiplier directly whenever XP is granted.

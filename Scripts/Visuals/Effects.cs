@@ -70,6 +70,31 @@ namespace Survivors
             Sfx.Play(SoundId.Shockwave, position);
         }
 
+        /// <summary>A grenade going off: fire out to the edge of the blast, then smoke and a scorch.</summary>
+        public static void Explosion(Node3D parent, Vector3 position, float radius)
+        {
+            Color fire = new("ff7a1f"), heart = new("ffe27a");
+            Vector3 above = position + Vector3.Up * 0.4f;
+            Shell(parent, above, fire, radius * 0.7f);
+            Shell(parent, above, heart, radius * 0.4f);
+            Ring(parent, position, fire, radius, 0.45f);
+            Ring(parent, position, heart, radius * 0.7f, 0.35f);
+            Burst(parent, above, heart, 30, 10f, 0.13f, 0.5f);
+            Burst(parent, above, fire, 30, 7f, 0.24f, 0.6f);
+            Burst(parent, above, new Color("4a4440"), 22, 4.5f, 0.34f, 0.9f, glow: 0f);
+
+            var scorch = LowPoly.SoftDisc(radius * 1.3f, new Color(0f, 0f, 0f, 0.7f));
+            parent.AddChild(scorch);
+            scorch.GlobalPosition = position + Vector3.Up * 0.04f;
+            var tween = scorch.CreateTween();
+            tween.TweenInterval(2.5f);
+            tween.TweenProperty(scorch, "transparency", 1f, 1.5f);
+            tween.TweenCallback(Callable.From(scorch.QueueFree));
+
+            Sfx.Play(SoundId.Shockwave, position, 0.6f);
+            Sfx.Play(SoundId.Slam, position, 0.8f);
+        }
+
         /// <summary>
         /// Draws every kind of effect once, tiny, in front of the given camera. The
         /// first use of a material can stall old graphics drivers for over a second,
