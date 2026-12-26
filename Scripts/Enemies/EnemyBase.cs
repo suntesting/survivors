@@ -153,10 +153,12 @@ namespace Survivors
             MoveAndSlide();
             Rig.Velocity = Velocity;
 
-            for (int i = 0; i < GetSlideCollisionCount(); i++)
+            // Each lookup makes a new object, so only look when a hit is due, and free it at once. Leaving
+            // thousands to the garbage collector can crash the engine as it closes.
+            for (int i = 0; _damageTickRemaining <= 0f && i < GetSlideCollisionCount(); i++)
             {
-                var collision = GetSlideCollision(i);
-                if (collision.GetCollider() is PlayerController player && _damageTickRemaining <= 0f)
+                using var collision = GetSlideCollision(i);
+                if (collision.GetCollider() is PlayerController player)
                 {
                     player.ApplyContactDamage(_stats.ContactDamage);
                     Rig.PlayAttack();

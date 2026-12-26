@@ -24,6 +24,16 @@ namespace Survivors
 
         private SaveData _data = NewSave();
 
+        /// <summary>
+        /// The first autoload is the last node to go, so by now the rest of the game is garbage. Clean it up before
+        /// the engine closes: a clean-up still running at that moment can crash it.
+        /// </summary>
+        public override void _ExitTree()
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
         /// <summary>The class being played. Everything below about points and ranks is for this class.</summary>
         public string SelectedClass => _data.SelectedClass;
         public int AvailableSkillPoints => Progress(SelectedClass).Available;
