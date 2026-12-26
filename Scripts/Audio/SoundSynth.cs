@@ -8,7 +8,7 @@ namespace Survivors
         Groan, Screech, Roar, HeavyStep, Slam,
         PlayerHurt, PlayerDeath, Dodge,
         Deploy, SpikeStab, Shockwave,
-        UpgradeOffer, UpgradeTaken, Click, RoundWon, RoundLost
+        UpgradeOffer, UpgradeTaken, Coin, LevelUp, Crowd, Click, RoundWon, RoundLost
     }
 
     /// <summary>
@@ -36,6 +36,7 @@ namespace Survivors
         private static float LengthOf(SoundId id) => id switch
         {
             SoundId.Click => 0.06f,
+            SoundId.Coin => 0.16f,
             SoundId.BulletHit => 0.12f,
             SoundId.TurretShot => 0.16f,
             SoundId.EnemyHit => 0.16f,
@@ -46,8 +47,9 @@ namespace Survivors
             SoundId.EnemyDeath or SoundId.Screech => 0.7f,
             SoundId.UpgradeTaken => 0.8f,
             SoundId.Shockwave => 0.95f,
-            SoundId.PlayerDeath => 1.1f,
+            SoundId.PlayerDeath or SoundId.LevelUp => 1.1f,
             SoundId.Groan => 1.2f,
+            SoundId.Crowd => 1.8f,
             SoundId.Roar or SoundId.RoundLost => 1.5f,
             _ => 1.6f
         };
@@ -136,6 +138,36 @@ namespace Survivors
                     s.Bell(0.08f, 659.3f, 0.6f);
                     s.Bell(0.16f, 784f, 0.6f);
                     s.Bell(0.24f, 1046.5f, 0.7f);
+                    break;
+                case SoundId.Coin: // two quick bright pings
+                    s.Tone(0f, 0.06f, 1320f, 1320f, t => 0.7f * Decay(t, 0.025f), harmonics: 2);
+                    s.Tone(0.045f, 0.11f, 1980f * s.Vary(0.01f), 1980f, t => Decay(t, 0.03f));
+                    break;
+                case SoundId.LevelUp: // a brassy run up, then a held chord
+                    float[] run = { 329.6f, 415.3f, 493.9f };
+                    for (int i = 0; i < run.Length; i++)
+                    {
+                        s.Tone(i * 0.09f, 0.13f, run[i], run[i], t => 0.5f * Swell(t / 0.13f), harmonics: 6);
+                    }
+                    foreach (float note in new[] { 493.9f, 659.3f, 830.6f })
+                    {
+                        s.Tone(0.27f, 0.8f, note * s.Vary(0.003f), note, t => 0.35f * Decay(t, 0.35f), harmonics: 5);
+                    }
+                    break;
+                case SoundId.Crowd: // a studio audience: a wash of noise, whoops and claps
+                    s.Noise(0f, 1.8f, 900f, 1300f, 0.9f, t => 0.55f * Swell(t / 1.8f));
+                    s.Noise(0f, 1.8f, 2600f, 2100f, 1.2f, t => 0.25f * Swell(t / 1.8f));
+                    for (int i = 0; i < 7; i++)
+                    {
+                        float pitch = 260f * s.Vary(0.45f);
+                        s.Voice(0.06f * i * s.Vary(0.5f), 0.9f * s.Vary(0.3f), pitch, pitch * 1.3f * s.Vary(0.1f),
+                            (600f, 850f), (1300f, 1700f), 0.15f, u => 0.12f * Swell(u));
+                    }
+                    for (int i = 0; i < 40; i++)
+                    {
+                        float at = 0.15f + i * 0.036f * s.Vary(0.1f);
+                        s.Noise(at, 0.03f, 1800f * s.Vary(0.35f), 1500f, 1.5f, t => 0.3f * Decay(t, 0.007f) * Swell(at / 1.8f));
+                    }
                     break;
                 case SoundId.Click:
                     s.Tone(0f, 0.05f, 1100f, 700f, t => Decay(t, 0.01f));

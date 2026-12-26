@@ -15,6 +15,7 @@ namespace Survivors
         [Export] public float DodgeCooldownSeconds = 1.0f;
         [Export] public float DamageMultiplier = 1.0f;
         [Export] public float FireRateMultiplier = 1.0f;
+        public float PickupRange = 2.2f;
 
         public float CurrentHealth { get; private set; }
 
