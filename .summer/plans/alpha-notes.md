@@ -1,4 +1,6 @@
-# Survivors — Alpha Build Notes (v0.2)
+# Survivors — Alpha Build Notes (v0.3)
+
+**The sections up to "How to test" describe the first builds from August 2026 and are partly out of date. The dated sections from "Character models" on are current, and the game-show update at the end replaces the 30-second upgrades, XP-based skill points and shared skill tree described earlier.**
 
 *Companion to [game-design-document.md](./game-design-document.md) and [testing.md](./testing.md). Written 2026-08-21, updated 2026-08-22.*
 
@@ -140,8 +142,16 @@ The grey-box capsules are replaced by low-poly characters built and animated in 
 ## Runner and brute (2026-12-24)
 
 - Three kinds of enemy: **walker**, **runner** (fast, fragile) and **brute** (slow, tough, hits hard, barely moved by the shockwave). Stats and the spawn mix over a round are in `Scripts/Core/EnemyData.cs`. Runners start at 5% of the round and brutes at 12%.
-- To add a kind: add it to `EnemyKind` and `EnemyData`, extend `ZombieRig`, and return it from `ZombieRig.Create`. The animation lab picks it up by itself.
+- Every stage fills the same three roles with its own cast. See the next section to add one.
 - Brutes use their own flow field with wider margins. A margin must be at least the body radius plus 0.25 m (half a grid cell), or the enemy catches on corners.
+
+## Stages: enemies, moves, scenery and the studio (2026-12-26)
+
+- **Cast:** numbers in `EnemyData.Casts`; models in `Scripts/Visuals/Rigs/`, one file per stage, returned by `EnemyRig.Create`. Two-legged ones extend `HumanoidRig`; the rest turn `HasLimbs` off and add their own joints. Voices, blood and warning colours are in `Scripts/Enemies/EnemyFlavour.cs`.
+- **Special moves:** `Scripts/Enemies/SpecialMove.cs` (leap, shoot, blink). Each has a wind-up with a closing ring, and leaps and blinks mark where they will land. Split is in `EnemyBase`. Enemy shots (`EnemyShot`) stop at tall cover.
+- **Scenery:** `Scripts/Visuals/Stages/StageLook.cs` holds each stage's colours and lighting, and names the functions that build its props. All stages share `ArenaLayout`, so a prop must fill the footprint and height of its kind.
+- **Studio:** `Scripts/Visuals/Studio.cs` builds the walls, gates, stands, screens and cranes. The audience is one MultiMesh per side, animated in its shader.
+- **Gates:** three quarters of new enemies come in at `ArenaLayout.Gates`; the rest appear around the player.
 
 ## Sound (2026-12-24)
 
@@ -154,12 +164,22 @@ The grey-box capsules are replaced by low-poly characters built and animated in 
 
 ## Skill upgrades (2026-12-24)
 
-- Eight upgrades for the turret, spike trap and shockwave join the 30-second choices. Names, ranks and effects are in `Scripts/Core/SkillUpgrades.cs`; base numbers stay in `AbilityData.cs`.
+- Eight upgrades for the turret, spike trap and shockwave join the level-up choices. Names, ranks and effects are in `Scripts/Core/SkillUpgrades.cs`; base numbers stay in `AbilityData.cs`.
 - Each choice of three has at least one skill upgrade until all 22 ranks are taken. Stat upgrades never run out, so there are always three choices.
 - Upgrades last for the round. They apply to skills used afterwards, not to a turret or trap already on the ground.
 - To add one: add it to `SkillUpgrades.All`, add what it changes, and update `SKILL_RANKS` in `Tests/smoke_play.gd`.
 
 ## Round summary (2026-12-24)
 
-- Every round now ends on `Scripts/UI/RoundSummaryUI.cs`: won or lost, time, kills by kind, XP and skill points earned, and upgrades taken. Continue leads to the skill tree.
+- Every round now ends on `Scripts/UI/RoundSummaryUI.cs`: won or lost, time, kills by kind, prize money, level, skill points earned, and upgrades taken. Continue leads to the skill tree.
 - `RoundManager.Record` (`Scripts/Core/RoundRecord.cs`) collects kills and upgrades, and starts afresh each round. Add new statistics there.
+
+## The game-show update (2026-12-26)
+
+- **Flow** (`Scripts/Core/Main.cs`): title, character select, stage select, round, summary, skill tree, stage select. Full-window screens extend `Scripts/UI/MenuScreen.cs` and use `MenuTheme`. Lay them out for 1152x648; the project's stretch setting scales all UI to the window.
+- **Classes**: `Scripts/Core/ClassData.cs` lists them, `SkillTreeData.cs` holds each tree, `SkillTreeEffects.cs` applies the nodes. To make another class playable: give it a tree, set `Playable`, and give it a rig and weapon (the player always uses `SurvivorRig` and the rifle so far).
+- **Coins and levels**: `Scripts/Combat/Coin.cs` drops and collects them, `XPManager` turns them into XP and cash, `LevelProgress` holds the curve, and `UpgradeManager` freezes the game and offers three prizes.
+- **Skill points**: `SkillTreeData.PointsPerWin` for surviving a full round, nothing for losing. The clock stops when the player dies, so dying at the very end is still a loss.
+- **Stages**: `StageData.cs` has names and unlock costs, `EnemyData.cs` each stage's three enemies, `Scripts/Visuals/Stages` and `Rigs` their looks. All stages share `ArenaLayout`.
+- **Settings** (`Scripts/Autoload/GameSettings.cs`) are kept in `user://settings.cfg`. Test runs don't touch them unless given `--settings-file=`.
+- **Saves** (version 2) are written to a `.new` file and swapped in, so a crash can't destroy progress. Version 1 saves are converted, with a copy kept.

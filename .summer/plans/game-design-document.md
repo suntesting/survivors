@@ -1,12 +1,14 @@
 # Survivors — Game Design Document
 
-*Working title: "Survivors" (placeholder, to be renamed). Draft v0.5 — 2026-08-21.*
+*Working title: "Survivors" (placeholder, to be renamed). Draft v0.6 — 2026-12-26.*
 
 ## 1. Vision
 
 Survivors is a co-op, top-down survival shooter that combines the moment-to-moment combat and multiplayer structure of **The Horde Wants You Dead** with the build variety and long-term progression of **Yet Another Zombie Survivors**. Players choose a class, fight off escalating waves of enemies for the length of a round, and build a run out of upgrades chosen on the fly, while a persistent meta-progression layer (XP → skill points → skill trees) carries over between games.
 
 The pitch in one line: *the tight, skill-based dodge-and-shoot combat of Horde, with the class variety, build depth, and replayable maps of YAZS.*
+
+**Theme (v0.6):** the fights are a wild, deadly TV game show, in the spirit of the arcade classic *Smash TV*: contestants are sent into studio arenas to survive and win cash and prizes, in front of a roaring audience. Names, characters and art are our own.
 
 ## 2. Genre & Platform
 
@@ -22,29 +24,23 @@ The moment-to-moment loop is inherited from both reference games and stays inten
 
 1. Players drop into a map and enemies begin spawning continuously, growing tougher as the round timer advances.
 2. Players move, aim, shoot, and use **spacebar to dodge/roll** away from danger — the core skill-expression mechanic carried over from The Horde Wants You Dead.
-3. There are no coin drops and no in-run currency to collect. Instead, a party-wide clock fires **every 30 seconds of round time, in every mode** (§3.1); whenever it fires, **every player independently** is offered their own choice of **3 upgrades** (the "Zombie Survivors" pick-one-of-three pattern) — usually one such choice, but sometimes two back-to-back in the shorter modes (§3.1). This decouples build quality from kill efficiency — a player who's struggling to get kills still levels up their build on the same schedule as everyone else — and ties it purely to survival time, which fits a squad-facing horde shooter better than a per-kill currency does. Upgrades are run-only and reset at the end of the round.
-4. Enemies grant **XP** on death into a **shared, party-wide XP pool** — the whole squad's kills fund the same total, so a player who gets fewer kills isn't penalized on meta-progression. XP is the only thing kills earn now that coins are gone.
-5. At the end of the round, the round's full shared XP total is credited to **every participating player's persistent account** — a clean squad clear rewards everyone equally, regardless of who landed the killing blows. That XP converts into **skill points**, meta-progression currency spent **between rounds**, not during them — permanently improving a class's or weapon's skill tree.
+3. Enemies drop **coins** (v0.6; this replaces the 30-second clock). Coins a player picks up fill that player's **XP bar**. When it is full, the game freezes for everyone while that player picks **1 of 3 random upgrades**, which last for the rest of the round (§3.1).
+4. The money is also the show's prize money, shown as cash on the scoreboard.
+5. **Surviving a full round** pays **skill points** (currently 5, in any mode), spent between rounds on the permanent tree of the class that was played. Losing pays nothing.
 6. The round ends when the timer expires (a win, if players survive) or the party is wiped (a loss).
 
 This gives Survivors two progression tracks per the "Zombie Survivors" genre convention:
 
 | Track | Trigger | Granted by | Spent on | Persistence |
 |---|---|---|---|---|
-| In-run build | Round clock, every 30s | Time survived (not kills) | Choice of 3 upgrades, sometimes 2 choices per interruption in shorter modes (§3.1), drawn individually per player | Resets every round |
-| Meta progression | XP (shared party pool) → Skill Points | Enemy kills, pooled across the squad, credited to all players at round end | Class/weapon skill trees | Persists across all rounds |
+| In-run build | XP bar full | Coins picked up, per player | 1 of 3 upgrades | Resets every round |
+| Meta progression | Surviving a full round | Skill points | The played class's skill tree, which also opens stages (§9) | Persists across all rounds |
 
 ### 3.1 Upgrade Cadence
 
-**Resolved.** The 30-second interval stays fixed in every mode — it does not speed up with the mode's spawn-rate multiplier from §9.1. Making the pop-up itself fire faster in Fast/Blitz would mean more interruptions per minute of play, which is the thing being deliberately avoided. Instead, the shorter modes keep the same *interruption* frequency as before and make some of those interruptions worth **two upgrade choices instead of one**, so every mode nets the player the same total build depth (40 upgrades across a full clear) without adding a single extra pause to the action:
+Each level costs a little more XP than the last. The curve is tuned so that a full round gives about 40 upgrades when most coins are picked up. Every mode sends out the same number of enemies (§9.1), so every mode gives about the same number of upgrades.
 
-| Mode | Round length | Interruptions (every 30s) | Upgrades per interruption | Total upgrades per player |
-|---|---|---|---|---|
-| Standard | 20:00 (1200s) | 40 | 1 | 40 |
-| Fast | 15:00 (900s) | 30 | 1, except every 3rd interruption gives 2 (10 of the 30) | 20×1 + 10×2 = 40 |
-| Blitz | 10:00 (600s) | 20 | 2, every time | 20×2 = 40 |
-
-The interruption *count* is unchanged from the original per-mode numbers (40/30/20) — only the payload of some interruptions changes. A "2 upgrades" interruption presents two separate pick-one-of-3 choices back to back within that same pause, rather than opening a second pop-up later, so it still reads as a single break in the action.
+**Needs playtesting for co-op:** the freeze stops everyone while one player chooses, so four players levelling separately could mean up to four times as many pauses.
 
 ## 4. Controls & Movement
 
@@ -54,6 +50,8 @@ The interruption *count* is unchanged from the original per-mode numbers (40/30/
 - Deployable abilities: bound to dedicated ability keys (e.g., Q/E/R), on cooldown, separate from weapons — this is the YAZS-style addition.
 
 ## 5. Classes
+
+**First roster (v0.6):** Soldier (playable now), then Pyro, Huntress, Knight and Mercenary. Each has its own permanent tree of stat boosts and unlockable abilities.
 
 YAZS ships with 9 unlockable survivors (SWAT, Engineer, Tank, Huntress, Ghost, Medic, Mechanic, Pyro, Ranger), each with distinct weapons, stats, and cross-class synergies. Survivors should launch with a smaller roster and grow it post-launch rather than trying to match that count on day one.
 
@@ -83,7 +81,7 @@ Both weapons and abilities should be moddable in principle (data-driven definiti
 
 ## 7. Skill Trees
 
-Meta-progression layer, spent between rounds using skill points earned from XP:
+Meta-progression layer, spent between rounds using skill points earned by surviving rounds:
 
 - One **shared/general tree** covering account-wide stats (health, move speed, XP gain) — mirrors YAZS's general tree.
 - One **per-class tree** customizing that class's weapons, deployables, and passives.
@@ -98,6 +96,8 @@ Meta-progression layer, spent between rounds using skill points earned from XP:
 - **Enemy count scaling by player count is an open question that needs playtesting, not a design decision to lock in from theory.** The spawn schedule already has one multiplier axis (the mode's round-length ratio, §9.1); player count is a second, independent axis on the same schedule, and the two need to compose sensibly (e.g., a 4-player Blitz round is scaled on both axes at once). Naive linear scaling (4× enemies for 4 players) risks producing wave sizes that are unreadable or unfair to fight through at once, especially layered on top of the faster spawn-rate modes — this needs to be tuned empirically once there's a playable build, not decided on paper. Treat the initial multiplier as a placeholder to be replaced by playtest data.
 
 ## 9. Maps & Game Modes
+
+**Stages (v0.6).** Each stage has its own look and enemies. The first is open from the start; every 10 skill points invested in one class's tree open the next: 1. zombies, 2. werewolves and vampires, 3. robots, 4. high fantasy (slimes, gryphons), 5. aliens (little green men, saucers), 6. cosmic horrors (fish-men, tentacle monsters). More later.
 
 Multiple maps, each supporting all game modes described below (YAZS ships 5 maps with multiple difficulty modes; Horde ships 5 campaign levels + Endless). Recommend launching with 2–3 maps and expanding post-launch, same reasoning as the class roster.
 
@@ -128,8 +128,8 @@ YAZS's mode roster (Hardcore, Endurance/Infinite, Extermination, One Hit, Boss R
 
 - 4-player online co-op, matching The Horde Wants You Dead.
 - Shared world, shared enemy spawns (not per-player instanced), consistent with both reference games' "everyone fights the same horde" structure.
-- **No coin economy** — upgrade offers are on a fixed 30-second timer instead, identical for every player regardless of individual kill count (§3, §3.1).
-- **XP economy is shared**, not per-player: kills pool into one party-wide XP total during the round (see §3), credited in full to every player at round end. This means the squad succeeds or falls short together on meta-progression, which fits the co-op-first identity carried over from Horde.
+- **Coins and XP bars are per player** (v0.6, §3). Everyone freezes while one player picks an upgrade.
+- **Skill points are shared success**: everyone who took part is paid when the squad survives the round.
 - **Needs playtesting**: how enemy count and/or per-kill XP should scale with player count (§8) — e.g., whether a 4-player party should face 4× the enemies of a solo run, or something sub-linear to keep wave density manageable, and whether XP-per-kill should adjust inversely if enemy count scales up so total XP earned per round stays balanced across party sizes.
 
 ## 11. Steam & Steam Workshop
@@ -154,7 +154,7 @@ Recommended near-term technical decisions to make alongside this GDD: data-drive
 
 ## 14. Open Questions
 
-Resolved so far: manual aim (§4), freely swappable classes (§5), no coin economy / time-based (every 30s, fixed across all modes) upgrade offers instead, with shorter modes granting extra upgrades per interruption rather than more frequent interruptions so every mode nets 40 total upgrades per player (§3, §3.1), shared party-wide XP economy (§3, §10), the 20/15/10-minute spawn-rate math (§9.1 — 33%/100% faster), and launch roster scope (§5–§9 — 4–6 classes, 8–12 weapons, 2–3 maps, confirmed as the starting target).
+Resolved so far: manual aim (§4), freely swappable classes (§5), coins fill a per-player XP bar for upgrades, and skill points come from surviving rounds (§3, v0.6), the 20/15/10-minute spawn-rate math (§9.1 — 33%/100% faster), and launch roster scope (§5–§9 — 4–6 classes, 8–12 weapons, 2–3 maps, confirmed as the starting target).
 
 Still open:
 

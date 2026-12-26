@@ -6,36 +6,50 @@ using System.Text.Json;
 namespace Survivors
 {
     /// <summary>
-    /// Autoload singleton. Persists meta-progression between rounds (GDD section 7):
-    /// how many skill points the player has banked, how many are already spent into
-    /// each skill-tree node, and lifetime XP earned (kept as a stat, not currently
-    /// spent on anything). Saved to a single JSON file at user://save.json.
-    ///
-    /// Uses Godot.FileAccess (Open/GetAsText/StoreString/Close) rather than C#'s
-    /// System.IO or a `using`/IDisposable pattern -- RefCounted disposal semantics
-    /// for Godot's FileAccess aren't something to guess at, so this sticks to the
-    /// explicit Open/.../Close calls the way the rest of the codebase does things.
-    /// Serialization is System.Text.Json, which ships in net8.0 -- no extra NuGet
-    /// package needed.
-    ///
-    /// Register as an autoload named "SaveManager" in project.godot. Should load
-    /// BEFORE anything that reads it at startup (skill tree UI, XPManager), so it's
-    /// placed first in the autoload list.
+    /// Autoload singleton. Permanent progress, saved as JSON in user://save.json:
+    /// each class's skill points and tree, the chosen class, and which stages have
+    /// been won. Must come first in the autoload list, since others read it.
     /// </summary>
     public partial class SaveManager : Node
     {
         public static SaveManager Instance { get; private set; }
 
+        // 1 (never written) had one shared tree, paid per XP. 2 has a tree per class, paid per win.
+        private const int CurrentVersion = 2;
         private static readonly string SavePath = DebugOptions.SaveFile ?? "user://save.json";
+        private static readonly string TempPath = SavePath + ".new";
 
+        /// <summary>Points were earned or spent, or another class was chosen.</summary>
         [Signal] public delegate void SkillPointsChangedEventHandler(int available);
 
-        public int AvailableSkillPoints { get; private set; } = 0;
-        public int LifetimeXPEarned { get; private set; } = 0;
+        private SaveData _data = NewSave();
 
-        private Dictionary<string, int> _nodeRanks = new();
+        /// <summary>
+        /// The first autoload is the last node to go, so by now the rest of the game is garbage. Clean it up before
+        /// the engine closes: a clean-up still running at that moment can crash it.
+        /// </summary>
+        public override void _ExitTree()
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
 
-        /// <summary>Multiplier applied to XP as it's earned -- consulted directly by XPManager.AddXP so "scholar" doesn't need a PlayerStats field.</summary>
+        /// <summary>The class being played. Everything below about points and ranks is for this class.</summary>
+        public string SelectedClass => _data.SelectedClass;
+        public int AvailableSkillPoints => Progress(SelectedClass).Available;
+        public int PointsInvested => PointsInvestedIn(SelectedClass);
+
+        /// <summary>The most points invested in any one class, which decides the stages that are open.</summary>
+        public int BestInvestment
+        {
+            get
+            {
+                int best = 0;
+                foreach (var info in ClassData.All) best = Math.Max(best, PointsInvestedIn(info.Id));
+                return best;
+            }
+        }
+
         public float XPGainMultiplier => 1f + 0.10f * GetRank("scholar");
 
         public override void _EnterTree()
@@ -44,116 +58,150 @@ namespace Survivors
             Load();
         }
 
-        public int GetRank(string nodeId)
+        public void SelectClass(string classId)
         {
-            return _nodeRanks.TryGetValue(nodeId, out int rank) ? rank : 0;
-        }
-
-        /// <summary>
-        /// GDD section 3, step 5 / section 7: converts the round's shared XP total
-        /// into skill points at the placeholder rate in SkillTreeData.XPPerSkillPoint,
-        /// and banks them for spending on the skill tree screen. Call this once, at
-        /// round end (RoundManager already calls XPManager.AwardRoundEndXP() there;
-        /// XPManager forwards into this).
-        /// </summary>
-        public void AwardSkillPointsFromXP(int roundXP)
-        {
-            LifetimeXPEarned += roundXP;
-            int earnedPoints = SkillTreeData.PointsFor(roundXP);
-            if (earnedPoints > 0)
-            {
-                AvailableSkillPoints += earnedPoints;
-                EmitSignal(SignalName.SkillPointsChanged, AvailableSkillPoints);
-            }
+            if (ClassData.Find(classId) is not { Playable: true }) return;
+            _data.SelectedClass = classId;
             Save();
-            GD.Print($"[SaveManager] Round awarded {roundXP} XP -> +{earnedPoints} skill point(s). " +
-                      $"Available: {AvailableSkillPoints}, lifetime XP: {LifetimeXPEarned}.");
+            EmitSignal(SignalName.SkillPointsChanged, AvailableSkillPoints);
         }
 
-        /// <summary>
-        /// Spends one point into the given node, if the player can afford it and the
-        /// node isn't already maxed. Returns false (no state change) otherwise, so
-        /// the UI can just ignore a false result rather than needing to pre-validate.
-        /// </summary>
+        public int GetRank(string nodeId) => Progress(SelectedClass).Ranks.GetValueOrDefault(nodeId);
+
+        public int PointsInvestedIn(string classId) =>
+            SkillTreeData.PointsInvested(classId, id => Progress(classId).Ranks.GetValueOrDefault(id));
+
+        public bool IsStageUnlocked(StageId stage) =>
+            DebugOptions.UnlockAll || StageData.IsUnlocked(stage, BestInvestment);
+
+        /// <summary>Winning a stage opens its shorter, denser modes.</summary>
+        public bool HasWon(StageId stage) => DebugOptions.UnlockAll || _data.StagesWon.Contains(stage.ToString());
+
+        /// <summary>Banks the reward for surviving a round.</summary>
+        public void RecordWin(StageId stage)
+        {
+            if (!_data.StagesWon.Contains(stage.ToString())) _data.StagesWon.Add(stage.ToString());
+            Progress(SelectedClass).Available += SkillTreeData.PointsPerWin;
+            Save();
+            EmitSignal(SignalName.SkillPointsChanged, AvailableSkillPoints);
+        }
+
+        /// <summary>Buys one rank. False, with nothing changed, if it can't be bought.</summary>
         public bool TrySpendPoint(string nodeId)
         {
-            var node = SkillTreeData.Find(nodeId);
-            if (node == null) return false;
+            var node = SkillTreeData.Find(SelectedClass, nodeId);
+            if (node == null || SkillTreeData.WhyNot(node, GetRank(nodeId), PointsInvested, AvailableSkillPoints) != null) return false;
 
-            int currentRank = GetRank(nodeId);
-            if (currentRank >= node.MaxRank) return false;
-            if (AvailableSkillPoints < node.CostPerRank) return false;
-
-            AvailableSkillPoints -= node.CostPerRank;
-            _nodeRanks[nodeId] = currentRank + 1;
-            EmitSignal(SignalName.SkillPointsChanged, AvailableSkillPoints);
+            var progress = Progress(SelectedClass);
+            progress.Available -= node.CostPerRank;
+            progress.Ranks[nodeId] = GetRank(nodeId) + 1;
             Save();
+            EmitSignal(SignalName.SkillPointsChanged, AvailableSkillPoints);
             return true;
         }
 
+        /// <summary>Takes every point back out of the selected class's tree, free of charge (GDD section 7).</summary>
+        public void Respec()
+        {
+            int refund = PointsInvested;
+            var progress = Progress(SelectedClass);
+            progress.Available += refund;
+            progress.Ranks.Clear();
+            Save();
+            EmitSignal(SignalName.SkillPointsChanged, AvailableSkillPoints);
+        }
+
+        private static SaveData NewSave() => new() { Version = CurrentVersion };
+
+        private ClassProgress Progress(string classId)
+        {
+            if (!_data.Classes.TryGetValue(classId, out var progress)) _data.Classes[classId] = progress = new ClassProgress();
+            return progress;
+        }
+
+        // Written beside the real save and then swapped in, so a crash can't leave half a file.
         private void Save()
         {
-            var data = new SaveData
-            {
-                AvailableSkillPoints = AvailableSkillPoints,
-                LifetimeXPEarned = LifetimeXPEarned,
-                NodeRanks = _nodeRanks
-            };
+            if (!Write(TempPath, JsonSerializer.Serialize(_data))) return;
+            var error = DirAccess.RenameAbsolute(ProjectSettings.GlobalizePath(TempPath), ProjectSettings.GlobalizePath(SavePath));
+            if (error != Error.Ok) GD.PrintErr($"[SaveManager] Failed to replace {SavePath}: {error}");
+        }
 
-            string json = JsonSerializer.Serialize(data);
-
-            var file = Godot.FileAccess.Open(SavePath, Godot.FileAccess.ModeFlags.Write);
+        private static bool Write(string path, string text)
+        {
+            var file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Write);
             if (file == null)
             {
-                GD.PrintErr($"[SaveManager] Failed to open {SavePath} for writing: {Godot.FileAccess.GetOpenError()}");
-                return;
+                GD.PrintErr($"[SaveManager] Failed to open {path} for writing: {Godot.FileAccess.GetOpenError()}");
+                return false;
             }
-            file.StoreString(json);
+            bool written = file.StoreString(text);
             file.Close();
+            return written;
         }
 
         private void Load()
         {
-            if (!Godot.FileAccess.FileExists(SavePath))
+            // Only the new file is there if the game was cut off in the middle of swapping them.
+            string path = Godot.FileAccess.FileExists(SavePath) ? SavePath : TempPath;
+            if (!Godot.FileAccess.FileExists(path))
             {
-                GD.Print("[SaveManager] No save file yet -- starting fresh (0 skill points).");
+                GD.Print("[SaveManager] No save file yet, starting fresh.");
                 return;
             }
-
-            var file = Godot.FileAccess.Open(SavePath, Godot.FileAccess.ModeFlags.Read);
-            if (file == null)
-            {
-                GD.PrintErr($"[SaveManager] Failed to open {SavePath} for reading: {Godot.FileAccess.GetOpenError()}");
-                return;
-            }
-            string json = file.GetAsText();
-            file.Close();
-
+            string json = Godot.FileAccess.GetFileAsString(path);
             try
             {
-                var data = JsonSerializer.Deserialize<SaveData>(json);
-                if (data != null)
-                {
-                    AvailableSkillPoints = data.AvailableSkillPoints;
-                    LifetimeXPEarned = data.LifetimeXPEarned;
-                    _nodeRanks = data.NodeRanks ?? new Dictionary<string, int>();
-                    GD.Print($"[SaveManager] Loaded save: {AvailableSkillPoints} skill point(s) available, " +
-                              $"{LifetimeXPEarned} lifetime XP, {_nodeRanks.Count} node(s) with ranks.");
-                }
+                _data = JsonSerializer.Deserialize<SaveData>(json) ?? new SaveData();
+                if (_data.Version < CurrentVersion) Upgrade(json);
+                _data.Classes ??= new();
+                _data.StagesWon ??= new();
+                if (ClassData.Find(_data.SelectedClass) is not { Playable: true }) _data.SelectedClass = ClassData.DefaultId;
+                foreach (var progress in _data.Classes.Values) progress.Ranks ??= new();
+                GD.Print($"[SaveManager] Loaded save: {SelectedClass}, {AvailableSkillPoints} point(s) to spend, {PointsInvested} invested.");
             }
             catch (Exception e)
             {
-                GD.PrintErr($"[SaveManager] Save file was unreadable ({e.Message}) -- starting fresh rather than crashing.");
-                AvailableSkillPoints = 0;
-                LifetimeXPEarned = 0;
-                _nodeRanks = new Dictionary<string, int>();
+                Write(SavePath + ".unreadable", json); // the next save would overwrite it
+                GD.PushWarning($"[SaveManager] Save file was unreadable ({e.Message}). Kept a copy and starting fresh.");
+                _data = NewSave();
             }
         }
 
-        private class SaveData
+        /// <summary>
+        /// Moves a version 1 save over: bought ranks go to the Soldier. Unspent points
+        /// don't, because they were earned about a hundred times faster. The old file is kept.
+        /// </summary>
+        private void Upgrade(string oldJson)
         {
-            public int AvailableSkillPoints { get; set; }
-            public int LifetimeXPEarned { get; set; }
+            Write(SavePath + ".v1-backup", oldJson);
+            _data = NewSave();
+            var old = JsonSerializer.Deserialize<OldSaveData>(oldJson);
+            foreach (var (id, rank) in old?.NodeRanks ?? new())
+            {
+                var node = SkillTreeData.Find(ClassData.DefaultId, id);
+                if (node != null) Progress(ClassData.DefaultId).Ranks[id] = Math.Min(rank, node.MaxRank);
+            }
+            Save();
+            GD.Print("[SaveManager] Converted an older save.");
+        }
+
+        private sealed class SaveData
+        {
+            public int Version { get; set; } // 0 when missing, as in the oldest saves
+            public string SelectedClass { get; set; } = ClassData.DefaultId;
+            public Dictionary<string, ClassProgress> Classes { get; set; } = new();
+            public List<string> StagesWon { get; set; } = new();
+        }
+
+        private sealed class ClassProgress
+        {
+            public int Available { get; set; }
+            public Dictionary<string, int> Ranks { get; set; } = new();
+        }
+
+        private sealed class OldSaveData
+        {
             public Dictionary<string, int> NodeRanks { get; set; }
         }
     }

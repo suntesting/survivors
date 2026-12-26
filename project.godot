@@ -23,6 +23,12 @@ XPManager="*res://Scripts/Autoload/XPManager.cs"
 RoundManager="*res://Scripts/Autoload/RoundManager.cs"
 UpgradeManager="*res://Scripts/Autoload/UpgradeManager.cs"
 Sfx="*res://Scripts/Audio/Sfx.cs"
+GameSettings="*res://Scripts/Autoload/GameSettings.cs"
+
+[display]
+
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 
 [dotnet]
 

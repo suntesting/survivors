@@ -1,4 +1,5 @@
 using Godot;
+using System.Collections.Generic;
 
 namespace Survivors
 {
@@ -6,7 +7,7 @@ namespace Survivors
     /// Simple straight-line projectile, built entirely via code (see
     /// PlayerController.cs for why the alpha avoids hand-authored .tscn files).
     /// Moves forward each physics frame and damages the first EnemyBase it
-    /// touches, then frees itself. Lifetime-capped so stray shots don't leak.
+    /// touches (and the next ones, if it pierces), then frees itself. Lifetime-capped so stray shots don't leak.
     /// </summary>
     public partial class Projectile : Area3D
     {
@@ -18,6 +19,10 @@ namespace Survivors
         /// <summary>The shooter's damage multiplier: stronger shots look bigger and hotter.</summary>
         public float Power = 1f;
 
+        /// <summary>How many enemies the shot goes through before the one it stops in.</summary>
+        public int Pierce = 0;
+
+        private readonly HashSet<ulong> _hit = new();
         private float _age = 0f;
 
         public override void _Ready()
@@ -63,9 +68,16 @@ namespace Survivors
 
         private void OnBodyEntered(Node3D body)
         {
+            // Two bodies can be reported in one frame, after the shot is already spent.
+            if (IsQueuedForDeletion() || !_hit.Add(body.GetInstanceId())) return;
+
             // Anything else it can touch is part of the arena: walls and tall cover.
             Effects.BulletHit(GetParent<Node3D>(), GlobalPosition);
-            if (body is EnemyBase enemy) enemy.TakeDamage(Damage);
+            if (body is EnemyBase enemy)
+            {
+                enemy.TakeDamage(Damage);
+                if (Pierce-- > 0) return;
+            }
             QueueFree();
         }
     }

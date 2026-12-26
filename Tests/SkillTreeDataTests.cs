@@ -1,74 +1,62 @@
+using System.Collections.Generic;
 using System.Linq;
 using Xunit;
 
 namespace Survivors.Tests
 {
-    /// <summary>
-    /// Regression tests for the skill-tree data (GDD section 7): every node
-    /// definition is sane, ids are unique and lookups work, and the total cost to
-    /// max the whole tree is pinned to a known value so an accidental change to
-    /// the tree's economy doesn't slip through unnoticed.
-    ///
-    /// Run with `dotnet test` from the Tests folder -- no Godot engine required,
-    /// since SkillTreeData.cs has zero GodotSharp dependency (the actual
-    /// gameplay effects it powers live in SkillTreeEffects.cs instead, which
-    /// does depend on Godot/PlayerStats and isn't unit-tested here).
-    /// </summary>
     public class SkillTreeDataTests
     {
+        public static IEnumerable<object[]> PlayableClasses =>
+            ClassData.All.Where(c => c.Playable).Select(c => new object[] { c.Id });
+
         [Fact]
-        public void AllNodes_IsNotEmpty()
+        public void DefaultClass_IsPlayable() => Assert.True(ClassData.Find(ClassData.DefaultId)!.Playable);
+
+        [Theory]
+        [MemberData(nameof(PlayableClasses))]
+        public void Nodes_AreSane(string classId)
         {
-            Assert.NotEmpty(SkillTreeData.AllNodes);
+            var nodes = SkillTreeData.For(classId);
+            Assert.NotEmpty(nodes);
+            Assert.Equal(nodes.Count, nodes.Select(n => n.Id).Distinct().Count());
+            Assert.All(nodes, n => Assert.True(n.MaxRank > 0 && n.CostPerRank > 0 && n.RequiresPoints >= 0));
+            Assert.All(nodes.Where(n => n.IsAbility), n => Assert.Equal(1, n.MaxRank));
         }
 
         [Theory]
-        [MemberData(nameof(AllNodeIds))]
-        public void EveryNode_HasPositiveMaxRankAndCost(string nodeId)
+        [MemberData(nameof(PlayableClasses))]
+        public void Tree_IsBigEnoughToOpenEveryStage(string classId)
         {
-            var node = SkillTreeData.Find(nodeId);
-            Assert.NotNull(node);
-            Assert.True(node.MaxRank > 0, $"{nodeId} should have a positive MaxRank");
-            Assert.True(node.CostPerRank > 0, $"{nodeId} should have a positive CostPerRank");
+            int all = SkillTreeData.PointsInvested(classId, id => SkillTreeData.Find(classId, id).MaxRank);
+            Assert.True(all >= StageData.All.Max(s => s.PointsToUnlock), $"only {all} points to invest");
         }
 
-        [Fact]
-        public void AllNodeIds_AreUnique()
+        [Theory]
+        [MemberData(nameof(PlayableClasses))]
+        public void EveryNode_CanBeReached(string classId)
         {
-            var ids = SkillTreeData.AllNodes.Select(n => n.Id).ToList();
-            Assert.Equal(ids.Count, ids.Distinct().Count());
-        }
-
-        [Fact]
-        public void Find_ReturnsMatchingNode_ForKnownId()
-        {
-            var node = SkillTreeData.Find("vitality");
-            Assert.NotNull(node);
-            Assert.Equal("vitality", node.Id);
-        }
-
-        [Fact]
-        public void Find_ReturnsNull_ForUnknownId()
-        {
-            Assert.Null(SkillTreeData.Find("not_a_real_node"));
-        }
-
-        [Fact]
-        public void TotalCostToMaxEverything_MatchesExpectedValue()
-        {
-            // Explicit regression guard: 3+3+3+2+2 nodes at 1 point/rank, plus
-            // scholar at 2 points/rank * 2 ranks = 13 + 4 = 17. If this fails after
-            // deliberately changing the tree, that's expected -- update the
-            // expected value below along with it.
-            Assert.Equal(17, SkillTreeData.TotalCostToMaxEverything());
-        }
-
-        public static System.Collections.Generic.IEnumerable<object[]> AllNodeIds()
-        {
-            foreach (var node in SkillTreeData.AllNodes)
+            // Buy whatever is allowed until nothing is left.
+            var ranks = new Dictionary<string, int>();
+            int Rank(string id) => ranks.GetValueOrDefault(id);
+            SkillNodeDefinition? next;
+            do
             {
-                yield return new object[] { node.Id };
+                int invested = SkillTreeData.PointsInvested(classId, Rank);
+                next = SkillTreeData.For(classId).FirstOrDefault(n => SkillTreeData.WhyNot(n, Rank(n.Id), invested, 999) == null);
+                if (next != null) ranks[next.Id] = Rank(next.Id) + 1;
             }
+            while (next != null);
+            Assert.All(SkillTreeData.For(classId), n => Assert.Equal(n.MaxRank, Rank(n.Id)));
+        }
+
+        [Fact]
+        public void WhyNot_ExplainsEachReason()
+        {
+            var node = new SkillNodeDefinition("x", "b", "X", "", 2, 3, 5);
+            Assert.Equal("Maxed", SkillTreeData.WhyNot(node, 2, 99, 99));
+            Assert.Equal("Invest 1 more to unlock", SkillTreeData.WhyNot(node, 0, 4, 99));
+            Assert.Equal("Costs 3", SkillTreeData.WhyNot(node, 0, 5, 2));
+            Assert.Null(SkillTreeData.WhyNot(node, 0, 5, 3));
         }
     }
 }

@@ -26,6 +26,9 @@ namespace Survivors
         private const float DodgeDurationSeconds = 0.2f;
         private const float FireCooldownSeconds = 0.35f;
         private const float ProjectileDamage = 10f;
+        // However much the cooldown is reduced, rolls can't chain into endless invulnerability.
+        private const float MinDodgeCooldownSeconds = DodgeDurationSeconds + 0.15f;
+        private const float ReviveInvulnerableSeconds = 2f, ReviveRadius = 4.5f, RevivePush = 16f;
 
         private const float DeathAnimationSeconds = 1.2f;
 
@@ -36,6 +39,9 @@ namespace Survivors
         private Vector3 _dodgeDirection = Vector3.Zero;
         private float _fireCooldownRemaining = 0f;
         private bool _invulnerable = false;
+        private int _dodgesUsed = 0;
+        private float _dodgeRefillRemaining = 0f; // a lone roll of Double Roll comes back by itself
+        private float _reviveRemaining = 0f;
         private Vector3 _aimDirection = Vector3.Forward;
 
         public override void _Ready()
@@ -48,6 +54,7 @@ namespace Survivors
             Stats = new PlayerStats();
             AddChild(Stats);
             Stats.Died += OnDied;
+            Stats.Revived += OnRevived;
 
             Abilities = new PlayerAbilities();
             AddChild(Abilities);
@@ -142,7 +149,7 @@ namespace Survivors
 
         public void ApplyContactDamage(float amount)
         {
-            if (_invulnerable || IsDead) return;
+            if (_invulnerable || _reviveRemaining > 0f || IsDead) return;
             _rig.PlayHit();
             Sfx.Play(SoundId.PlayerHurt, GlobalPosition);
             Stats.TakeDamage(amount);
@@ -152,6 +159,12 @@ namespace Survivors
         {
             if (_dodgeCooldownRemaining > 0f) _dodgeCooldownRemaining -= dt;
             if (_fireCooldownRemaining > 0f) _fireCooldownRemaining -= dt;
+            if (_reviveRemaining > 0f) _reviveRemaining -= dt;
+            if (_dodgeRefillRemaining > 0f)
+            {
+                _dodgeRefillRemaining -= dt;
+                if (_dodgeRefillRemaining <= 0f) _dodgesUsed = 0;
+            }
 
             if (_dodgeTimeRemaining > 0f)
             {
@@ -171,7 +184,17 @@ namespace Survivors
 
             _dodgeDirection = direction.Normalized();
             _dodgeTimeRemaining = DodgeDurationSeconds;
-            _dodgeCooldownRemaining = Stats.DodgeCooldownSeconds;
+            float cooldown = Mathf.Max(MinDodgeCooldownSeconds, Stats.DodgeCooldownSeconds);
+            if (++_dodgesUsed >= Stats.DodgeCharges)
+            {
+                _dodgeCooldownRemaining = cooldown;
+                _dodgesUsed = 0;
+                _dodgeRefillRemaining = 0f;
+            }
+            else
+            {
+                _dodgeRefillRemaining = cooldown;
+            }
             _invulnerable = true;
             _rig.PlayDodge(_dodgeDirection);
             Effects.Dodge(GetParent<Node3D>(), GlobalPosition);
@@ -208,7 +231,8 @@ namespace Survivors
             {
                 Direction = _aimDirection,
                 Damage = ProjectileDamage * Stats.DamageMultiplier,
-                Power = Stats.DamageMultiplier
+                Power = Stats.DamageMultiplier,
+                Pierce = Stats.ShotPierce
             };
             GetParent().AddChild(projectile);
             // GlobalPosition only works once the node is in the scene tree.
@@ -231,9 +255,26 @@ namespace Survivors
             return v.LengthSquared() > 1f ? v.Normalized() : v;
         }
 
+        // Second Wind: back on their feet, untouchable for a moment, with room to breathe.
+        private void OnRevived()
+        {
+            _reviveRemaining = ReviveInvulnerableSeconds;
+            var arena = GetParent<Node3D>();
+            foreach (var enemy in EnemyBase.Within(this, GlobalPosition, ReviveRadius))
+            {
+                Vector3 away = enemy.GlobalPosition - GlobalPosition;
+                away.Y = 0f;
+                away = away.LengthSquared() > 0.001f ? away.Normalized() : Vector3.Forward;
+                enemy.Push(away * RevivePush, ignoreWeight: true);
+            }
+            Effects.Shockwave(arena, GlobalPosition, ReviveRadius);
+            Effects.Upgrade(arena, GlobalPosition, "heal");
+        }
+
         private void OnDied()
         {
             IsDead = true;
+            RoundManager.Instance.PlayerDown();
             _rig.PlayDeath(removeCorpse: false);
             Sfx.Play(SoundId.PlayerDeath, GlobalPosition);
             // Let the fall play out before the round ends and the arena is torn down.

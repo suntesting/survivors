@@ -4,7 +4,8 @@ using System.Collections.Generic;
 namespace Survivors
 {
     /// <summary>
-    /// A jointed low-poly humanoid, animated in code. Gameplay sets
+    /// A jointed low-poly character, animated in code: a humanoid, unless
+    /// <see cref="HasLimbs"/> is off, which leaves only the torso and head. Gameplay sets
     /// <see cref="Velocity"/> and calls the Play... methods; it never touches the
     /// joints, so a modelled and rigged character can replace this later behind
     /// the same methods. Faces -Z, with its feet at the origin.
@@ -41,13 +42,21 @@ namespace Survivors
         /// <summary>How quickly the legs cycle for the distance covered.</summary>
         protected float StepsPerMetre = 2.3f;
 
+        /// <summary>Creatures that aren't people switch this off and add their own joints to the torso.</summary>
+        protected virtual bool HasLimbs => true;
+
+        protected virtual float ShadowSize => 1.3f;
+
+        /// <summary>The joint everything hangs from: tips over at death.</summary>
+        protected Node3D Whole => _fall;
+
         private readonly Dictionary<Node3D, List<LowPoly.Block>> _blocks = new();
         private readonly List<MeshInstance3D> _parts = new();
         private float _sinceUpdate;
         private Node3D _fall, _roll, _hips;
         private MeshInstance3D _shadow;
         private Vector3 _rollAxis = Vector3.Left;
-        private float _rollTime = -1f, _flashTime, _stagger, _deathTime = -1f;
+        private float _rollTime = -1f, _flashTime, _stagger, _deathTime = -1f, _deathHeight;
         private bool _removeCorpse;
 
         protected abstract void Build();
@@ -55,21 +64,24 @@ namespace Survivors
 
         public override void _Ready()
         {
-            _shadow = LowPoly.BlobShadow(1.3f);
+            _shadow = LowPoly.BlobShadow(ShadowSize);
             AddChild(_shadow);
             _fall = Joint(this, Vector3.Zero);
             _roll = Joint(_fall, new Vector3(0, RollHeight, 0));
             _hips = Joint(_roll, new Vector3(0, HipHeight - RollHeight, 0));
             Torso = Joint(_hips, Vector3.Zero);
             Head = Joint(Torso, new Vector3(0, 0.52f, 0));
-            UpperArmL = Joint(Torso, new Vector3(-0.27f, 0.42f, 0));
-            UpperArmR = Joint(Torso, new Vector3(0.27f, 0.42f, 0));
-            ForearmL = Joint(UpperArmL, new Vector3(0, -ArmLength, 0));
-            ForearmR = Joint(UpperArmR, new Vector3(0, -ArmLength, 0));
-            ThighL = Joint(_hips, new Vector3(-0.12f, 0, 0));
-            ThighR = Joint(_hips, new Vector3(0.12f, 0, 0));
-            ShinL = Joint(ThighL, new Vector3(0, -0.38f, 0));
-            ShinR = Joint(ThighR, new Vector3(0, -0.38f, 0));
+            if (HasLimbs)
+            {
+                UpperArmL = Joint(Torso, new Vector3(-0.27f, 0.42f, 0));
+                UpperArmR = Joint(Torso, new Vector3(0.27f, 0.42f, 0));
+                ForearmL = Joint(UpperArmL, new Vector3(0, -ArmLength, 0));
+                ForearmR = Joint(UpperArmR, new Vector3(0, -ArmLength, 0));
+                ThighL = Joint(_hips, new Vector3(-0.12f, 0, 0));
+                ThighR = Joint(_hips, new Vector3(0.12f, 0, 0));
+                ShinL = Joint(ThighL, new Vector3(0, -0.38f, 0));
+                ShinR = Joint(ThighR, new Vector3(0, -0.38f, 0));
+            }
             Build();
 
             // One mesh per joint keeps the node count low when there are many characters.
@@ -146,6 +158,7 @@ namespace Survivors
             float speed = new Vector2(local.X, local.Z).Length();
             Stride = Mathf.MoveToward(Stride, Mathf.Clamp(speed / 3f, 0f, 1f), dt * 6f);
             Phase += speed * StepsPerMetre * dt;
+            if (!HasLimbs) return;
 
             float forward = speed > 0.05f ? -local.Z / speed : 0f;
             float side = speed > 0.05f ? local.X / speed : 0f;
@@ -193,17 +206,27 @@ namespace Survivors
         private void AnimateDeath(float dt)
         {
             if (!IsDying) return;
+            if (_deathTime == 0f) _deathHeight = Whole.Position.Y;
             _deathTime += dt;
             float t = Mathf.Min(_deathTime / FallSeconds, 1f);
-            _fall.Rotation = new Vector3(Mathf.Pi / 2f * t * t, 0, 0); // accelerates like a real fall
-            _fall.Position = new Vector3(0, 0.12f * t, 0);
-            UpperArmL.Rotation = UpperArmL.Rotation.Lerp(new Vector3(0.3f, 0, -1.3f), t);
-            UpperArmR.Rotation = UpperArmR.Rotation.Lerp(new Vector3(0.3f, 0, 1.1f), t);
+            PoseDeath(t);
+            // Killed in mid-air: fall from there, unless the pose itself is higher.
+            if (_deathHeight > 0f) Whole.Position = Whole.Position with { Y = Mathf.Max(Whole.Position.Y, _deathHeight * (1f - t * t)) };
             _shadow.Visible = t < 1f;
 
             if (!_removeCorpse || _deathTime < SinkStartSeconds) return;
-            _fall.Position = new Vector3(0, 0.12f - (_deathTime - SinkStartSeconds) * 0.6f, 0);
+            _fall.Position += Vector3.Down * (_deathTime - SinkStartSeconds) * 0.6f; // PoseDeath starts from the ground each time
             if (_deathTime >= CorpseSeconds) QueueFree();
+        }
+
+        /// <summary>The fall itself, over t from 0 to 1. Must set the position of <see cref="Whole"/>.</summary>
+        protected virtual void PoseDeath(float t)
+        {
+            Whole.Rotation = new Vector3(Mathf.Pi / 2f * t * t, 0, 0); // accelerates like a real fall
+            Whole.Position = new Vector3(0, 0.12f * t, 0);
+            if (!HasLimbs) return;
+            UpperArmL.Rotation = UpperArmL.Rotation.Lerp(new Vector3(0.3f, 0, -1.3f), t);
+            UpperArmR.Rotation = UpperArmR.Rotation.Lerp(new Vector3(0.3f, 0, 1.1f), t);
         }
 
         private void SetFlash(bool on)
@@ -218,11 +241,17 @@ namespace Survivors
             return joint;
         }
 
-        protected void Part(Node3D joint, Vector3 position, Vector2 bottom, Vector2 top, float height, Color color, float glow = 0f)
+        protected void Part(Node3D joint, Vector3 position, Vector2 bottom, Vector2 top, float height, Color color, float glow = 0f,
+            int sides = 4, Vector3 tilt = default)
         {
             if (!_blocks.TryGetValue(joint, out var blocks)) _blocks[joint] = blocks = new List<LowPoly.Block>();
-            blocks.Add(new LowPoly.Block(position, bottom, top, height, color, glow));
+            blocks.Add(new LowPoly.Block(position, bottom, top, height, color, glow, sides, tilt));
         }
+
+        /// <summary>A round part, with diameters instead of widths. Tilted a quarter turn (x), it lies along the body.</summary>
+        protected void Round(Node3D joint, Vector3 position, Vector2 bottom, Vector2 top, float height, Color color,
+            float glow = 0f, Vector3 tilt = default, int sides = 8) =>
+            Part(joint, position, bottom, top, height, color, glow, sides, tilt);
 
         /// <summary>Both legs, with boots, in the given colours.</summary>
         protected void BuildLegs(Color trousers, Color boots)

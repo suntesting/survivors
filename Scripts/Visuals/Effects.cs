@@ -8,7 +8,7 @@ namespace Survivors
     /// </summary>
     public static class Effects
     {
-        private static readonly Color Dust = new("a49a86"), Spark = new("ffd257"), Ichor = new("6f9c3a");
+        private static readonly Color Dust = new("a49a86"), Spark = new("ffd257");
 
         public static void MuzzleFlash(Node3D parent, Vector3 position)
         {
@@ -23,17 +23,47 @@ namespace Survivors
             Sfx.Play(SoundId.BulletHit, position);
         }
 
-        public static void EnemyHit(Node3D parent, Vector3 position)
+        public static void EnemyHit(Node3D parent, Vector3 position, Color blood)
         {
-            Burst(parent, position, Ichor, 7, 3f, 0.08f, 0.35f);
+            Burst(parent, position, blood, 7, 3f, 0.08f, 0.35f);
             Sfx.Play(SoundId.EnemyHit, position);
         }
 
-        public static void EnemyDeath(Node3D parent, Vector3 position, float voicePitch = 1f)
+        /// <summary>A burst of blood, or whatever it has instead, and dark remains that fly up and out if it leaves any.</summary>
+        public static void EnemyDeath(Node3D parent, Vector3 position, Color blood, Color? remains, SoundId cry, float pitch)
         {
-            Burst(parent, position, Ichor, 18, 4.5f, 0.12f, 0.55f);
-            Sfx.Play(SoundId.EnemyDeath, position, voicePitch);
+            Burst(parent, position, blood, 18, 4.5f, 0.12f, 0.55f);
+            if (remains is Color color) Burst(parent, position, color, 10, 7f, 0.17f, 0.8f, glow: 0f);
+            Sfx.Play(cry, position, pitch);
         }
+
+        /// <summary>A ring closing in on an enemy that is about to do something.</summary>
+        public static void Warn(Node3D parent, Vector3 position, Color color, float seconds) =>
+            Ring(parent, position, color, 0.35f, seconds, startRadius: 1.7f);
+
+        /// <summary>A growing patch of light on the ground where something is about to land.</summary>
+        public static void Marker(Node3D parent, Vector3 position, float diameter, Color color, float seconds)
+        {
+            var disc = LowPoly.SoftDisc(diameter, new Color(color, 0.8f));
+            parent.AddChild(disc);
+            disc.GlobalPosition = new Vector3(position.X, 0.045f, position.Z);
+            disc.Scale = Vector3.One * 0.4f;
+            var tween = disc.CreateTween();
+            tween.TweenProperty(disc, "scale", Vector3.One, seconds);
+            tween.TweenCallback(Callable.From(disc.QueueFree));
+        }
+
+        /// <summary>A new enemy being sent in.</summary>
+        public static void Arrive(Node3D parent, Vector3 position, Color color) => Ring(parent, position, color, 1.5f, 0.45f);
+
+        /// <summary>Something vanishing, or appearing out of nowhere.</summary>
+        public static void Puff(Node3D parent, Vector3 position, Color color)
+        {
+            Ring(parent, position, color, 1.6f, 0.3f);
+            Burst(parent, position + Vector3.Up, color.Darkened(0.6f), 14, 4f, 0.2f, 0.5f, glow: 0f);
+        }
+
+        public static void ShotBurst(Node3D parent, Vector3 position, Color color) => Burst(parent, position, color, 8, 4f, 0.09f, 0.3f, glow: 1f);
 
         public static void Dodge(Node3D parent, Vector3 position)
         {
@@ -70,6 +100,31 @@ namespace Survivors
             Sfx.Play(SoundId.Shockwave, position);
         }
 
+        /// <summary>A grenade going off: fire out to the edge of the blast, then smoke and a scorch.</summary>
+        public static void Explosion(Node3D parent, Vector3 position, float radius)
+        {
+            Color fire = new("ff7a1f"), heart = new("ffe27a");
+            Vector3 above = position + Vector3.Up * 0.4f;
+            Shell(parent, above, fire, radius * 0.7f);
+            Shell(parent, above, heart, radius * 0.4f);
+            Ring(parent, position, fire, radius, 0.45f);
+            Ring(parent, position, heart, radius * 0.7f, 0.35f);
+            Burst(parent, above, heart, 30, 10f, 0.13f, 0.5f);
+            Burst(parent, above, fire, 30, 7f, 0.24f, 0.6f);
+            Burst(parent, above, new Color("4a4440"), 22, 4.5f, 0.34f, 0.9f, glow: 0f);
+
+            var scorch = LowPoly.SoftDisc(radius * 1.3f, new Color(0f, 0f, 0f, 0.7f));
+            parent.AddChild(scorch);
+            scorch.GlobalPosition = position + Vector3.Up * 0.04f;
+            var tween = scorch.CreateTween();
+            tween.TweenInterval(2.5f);
+            tween.TweenProperty(scorch, "transparency", 1f, 1.5f);
+            tween.TweenCallback(Callable.From(scorch.QueueFree));
+
+            Sfx.Play(SoundId.Shockwave, position, 0.6f);
+            Sfx.Play(SoundId.Slam, position, 0.8f);
+        }
+
         /// <summary>
         /// Draws every kind of effect once, tiny, in front of the given camera. The
         /// first use of a material can stall old graphics drivers for over a second,
@@ -86,6 +141,8 @@ namespace Survivors
             var shadow = LowPoly.BlobShadow(0.3f);
             stage.AddChild(shadow);
             shadow.GlobalPosition = ahead;
+            Marker(stage, ahead, 0.3f, Colors.White, 1f);
+            Studio.WarmUp(stage, ahead);
             var zombie = new ZombieRig();
             stage.AddChild(zombie);
             zombie.GlobalPosition = ahead;

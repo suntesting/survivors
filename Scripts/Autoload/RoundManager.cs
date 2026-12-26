@@ -24,9 +24,14 @@ namespace Survivors
         /// <summary>Kills and upgrades of the current round, or the last one once it has ended.</summary>
         public RoundRecord Record { get; private set; } = new();
 
+        /// <summary>For GDScript tests, which can't see plain C# classes.</summary>
+        public int Kills => Record.TotalKills;
+
         public float ElapsedFraction => RoundLengthSeconds > 0f
             ? Mathf.Clamp(ElapsedSeconds / RoundLengthSeconds, 0f, 1f)
             : 0f;
+
+        private bool _playerDown;
 
         public override void _EnterTree()
         {
@@ -35,7 +40,7 @@ namespace Survivors
 
         public override void _Process(double delta)
         {
-            if (!IsRoundActive) return;
+            if (!IsRoundActive || _playerDown) return;
 
             ElapsedSeconds += (float)delta;
             EmitSignal(SignalName.TimeRemainingChanged, Mathf.Max(0f, RoundLengthSeconds - ElapsedSeconds));
@@ -51,10 +56,14 @@ namespace Survivors
             RoundLengthSeconds = DebugOptions.RoundSeconds ?? GameModeConfig.Instance.RoundLengthSeconds;
             ElapsedSeconds = 0f;
             Record = new RoundRecord();
+            _playerDown = false;
             IsRoundActive = true;
             XPManager.Instance?.ResetForNewRound();
             EmitSignal(SignalName.RoundStarted);
         }
+
+        /// <summary>The player died. Stops the clock, so running it out during the death animation isn't a win.</summary>
+        public void PlayerDown() => _playerDown = true;
 
         /// <summary>Alpha is single-player, so the lone player dying ends the round -- the shape matches "party wiped" for later co-op.</summary>
         public void PlayerWiped()
@@ -66,7 +75,7 @@ namespace Survivors
         {
             if (!IsRoundActive) return;
             IsRoundActive = false;
-            XPManager.Instance?.AwardRoundEndXP();
+            if (won) SaveManager.Instance.RecordWin(GameModeConfig.Instance.CurrentStage);
             EmitSignal(SignalName.RoundEnded, won);
         }
     }

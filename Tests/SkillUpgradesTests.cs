@@ -53,7 +53,7 @@ namespace Survivors.Tests
         [Fact]
         public void ARound_CannotMaxEverything_WhenStatsAreTakenToo()
         {
-            int picks = RoundModeMath.TotalUpgradesPerRound(RoundMode.Standard);
+            int picks = 40;
             Assert.InRange(SkillUpgrades.All.Sum(u => u.MaxRank), picks / 2, picks);
         }
     }

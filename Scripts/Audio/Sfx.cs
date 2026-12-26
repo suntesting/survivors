@@ -14,7 +14,6 @@ namespace Survivors
     public partial class Sfx : Node
     {
         private const int WorldVoices = 24, MenuVoices = 4;
-        private const string SettingsFile = "user://settings.cfg";
         private const int MasterBus = 0;
 
         // Added to every rule below: raises or lowers the whole mix.
@@ -42,6 +41,16 @@ namespace Survivors
             SoundId.SpikeStab => new(-15f, 0.1f, 2),
             SoundId.Shockwave => new(-5f, 0.1f, 2),
             SoundId.Click => new(-16f),
+            // Quiet, and never many at once: a big sweep should ripple, not roar.
+            SoundId.Coin => new(-19f, 0.06f, 2),
+            SoundId.LevelUp => new(-10f, 0.5f, 1),
+            SoundId.Crowd => new(-13f, 2.5f, 1),
+            SoundId.Howl => new(-19f, 1.5f, 2),
+            SoundId.Beep or SoundId.Warble => new(-24f, 0.6f, 2),
+            SoundId.Squelch => new(-17f, 0.15f, 3),
+            SoundId.Zap => new(-14f, 0.08f, 3),
+            SoundId.Blink => new(-13f, 0.1f, 2),
+            SoundId.Scrap => new(-13f, 0.07f, 4),
             _ => new(-11f)
         };
 
@@ -191,22 +200,20 @@ namespace Survivors
             return sounds;
         }
 
+        // GameSettings shares the file, so it does the reading and writing.
         private static void LoadSettings()
         {
-            var file = new ConfigFile();
-            if (DebugOptions.SaveFile != null || file.Load(SettingsFile) != Error.Ok) return;
+            var file = GameSettings.Read();
+            if (file == null) return;
             Volume = (float)file.GetValue("sound", "volume", 1f);
             AudioServer.SetBusMute(MasterBus, (bool)file.GetValue("sound", "muted", false));
         }
 
         /// <summary>Tests, which use their own save file, leave the player's settings alone.</summary>
-        public static void SaveSettings()
+        public static void SaveSettings() => GameSettings.Write(file =>
         {
-            if (DebugOptions.SaveFile != null) return;
-            var file = new ConfigFile();
             file.SetValue("sound", "volume", Volume);
             file.SetValue("sound", "muted", AudioServer.IsBusMute(MasterBus));
-            file.Save(SettingsFile);
-        }
+        });
     }
 }

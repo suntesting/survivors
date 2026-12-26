@@ -1,62 +1,64 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace Survivors
 {
     /// <summary>
-    /// Pure data definition of the skill tree (GDD section 7): node ids, display
-    /// info, max rank, and cost per rank. Deliberately has zero Godot dependency
-    /// (no `using Godot;`, no reference to PlayerStats) so the point-economy
-    /// rules can be unit-tested in isolation -- see Tests/SkillTreeDataTests.cs.
-    /// The actual per-rank gameplay effects live in SkillTreeEffects.cs instead,
-    /// which does depend on PlayerStats/Godot and is deliberately kept separate.
-    ///
-    /// Alpha ships one flat tree matching the GDD's "general" tree (there's only
-    /// one class so far, so there's no separate per-class tree yet -- see GDD
-    /// section 7). The XP-per-skill-point conversion rate below is a placeholder:
-    /// the GDD says XP converts to skill points but doesn't specify a rate.
+    /// One node of a class's permanent tree. RequiresPoints is how many points must
+    /// already be invested in the tree. IsAbility marks one-off abilities, as
+    /// opposed to stat boosts.
     /// </summary>
-    public class SkillNodeDefinition
-    {
-        public readonly string Id;
-        public readonly string DisplayName;
-        public readonly string Description;
-        public readonly int MaxRank;
-        public readonly int CostPerRank;
+    public sealed record SkillNodeDefinition(
+        string Id, string Branch, string DisplayName, string Description,
+        int MaxRank, int CostPerRank, int RequiresPoints = 0, bool IsAbility = false);
 
-        public SkillNodeDefinition(string id, string displayName, string description, int maxRank, int costPerRank)
-        {
-            Id = id;
-            DisplayName = displayName;
-            Description = description;
-            MaxRank = maxRank;
-            CostPerRank = costPerRank;
-        }
-    }
-
+    /// <summary>
+    /// The permanent tree of each class, and what a round pays (GDD section 7).
+    /// No Godot dependency, so it's checked by Tests/SkillTreeDataTests.cs. What
+    /// each node does in a round is in SkillTreeEffects.cs.
+    /// </summary>
     public static class SkillTreeData
     {
-        /// <summary>Alpha placeholder conversion rate: every 10 round XP = 1 skill point. Tune freely -- nothing else depends on the exact number.</summary>
-        public const int XPPerSkillPoint = 10;
+        /// <summary>Paid for surviving a full round, in any mode. Losing pays nothing.</summary>
+        public const int PointsPerWin = 5;
 
-        /// <summary>Skill points that a round's XP is worth.</summary>
-        public static int PointsFor(int roundXP) => roundXP / XPPerSkillPoint;
-
-        public static readonly IReadOnlyList<SkillNodeDefinition> AllNodes = new List<SkillNodeDefinition>
+        private static readonly IReadOnlyList<SkillNodeDefinition> Soldier = new SkillNodeDefinition[]
         {
-            new("vitality", "Vitality", "+15 max health per rank", maxRank: 3, costPerRank: 1),
-            new("swift", "Swift", "+5% move speed per rank", maxRank: 3, costPerRank: 1),
-            new("marksmanship", "Marksmanship", "+10% weapon damage per rank", maxRank: 3, costPerRank: 1),
-            new("reflexes", "Reflexes", "-8% dodge cooldown per rank", maxRank: 2, costPerRank: 1),
-            new("trigger_discipline", "Trigger Discipline", "+8% fire rate per rank", maxRank: 2, costPerRank: 1),
-            new("scholar", "Scholar", "+10% XP gain per rank", maxRank: 2, costPerRank: 2),
+            new("marksmanship", "Firepower", "Marksmanship", "+10% weapon damage per rank", 5, 1),
+            new("trigger_discipline", "Firepower", "Trigger Discipline", "+8% fire rate per rank", 4, 1),
+            new("piercing", "Firepower", "Piercing Rounds", "Your shots go through one enemy and hit the next", 1, 4, 8, true),
+
+            new("vitality", "Survival", "Vitality", "+15 max health per rank", 5, 1),
+            new("swift", "Survival", "Swift", "+5% move speed per rank", 4, 1),
+            new("reflexes", "Survival", "Reflexes", "-8% dodge cooldown per rank", 3, 1),
+            new("double_roll", "Survival", "Double Roll", "Dodge twice before the cooldown starts", 1, 3, 5, true),
+            new("second_wind", "Survival", "Second Wind", "Once a round, get back up with half your health", 1, 4, 12, true),
+
+            new("tinkerer", "Gadgets", "Tinkerer", "-4% cooldown on all skills per rank", 4, 1),
+            new("magnet", "Gadgets", "Coin Magnet", "+30% coin pickup range per rank", 3, 1),
+            new("scholar", "Gadgets", "Crowd Favourite", "+10% XP from coins per rank", 3, 2),
+            new("head_start", "Gadgets", "Head Start", "Begin every round with a second turret", 1, 4, 10, true),
+            new("grenade", "Gadgets", "Frag Grenade", "New skill on F: a grenade that clears a crowd", 1, 5, 15, true)
         };
 
-        public static SkillNodeDefinition Find(string id) =>
-            AllNodes.FirstOrDefault(n => n.Id == id);
+        /// <summary>The tree of a class; empty for one that isn't playable yet.</summary>
+        public static IReadOnlyList<SkillNodeDefinition> For(string classId) =>
+            classId == "soldier" ? Soldier : Array.Empty<SkillNodeDefinition>();
 
-        /// <summary>Total skill points needed to fully max every node -- useful for the UI ("X / Y spent") and as a regression check.</summary>
-        public static int TotalCostToMaxEverything() =>
-            AllNodes.Sum(n => n.MaxRank * n.CostPerRank);
+        public static SkillNodeDefinition Find(string classId, string nodeId) =>
+            For(classId).FirstOrDefault(n => n.Id == nodeId);
+
+        /// <summary>Points invested in a tree, given the rank of each node.</summary>
+        public static int PointsInvested(string classId, Func<string, int> rankOf) =>
+            For(classId).Sum(n => rankOf(n.Id) * n.CostPerRank);
+
+        /// <summary>Why the next rank can't be bought yet, or null if it can.</summary>
+        public static string WhyNot(SkillNodeDefinition node, int rank, int invested, int available)
+        {
+            if (rank >= node.MaxRank) return "Maxed";
+            if (invested < node.RequiresPoints) return $"Invest {node.RequiresPoints - invested} more to unlock";
+            return available < node.CostPerRank ? $"Costs {node.CostPerRank}" : null;
+        }
     }
 }
