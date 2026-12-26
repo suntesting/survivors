@@ -210,7 +210,8 @@ namespace Survivors
             _deathTime += dt;
             float t = Mathf.Min(_deathTime / FallSeconds, 1f);
             PoseDeath(t);
-            Whole.Position += Vector3.Up * _deathHeight * (1f - t * t); // when killed in mid-air
+            // Killed in mid-air: fall from there, unless the pose itself is higher.
+            if (_deathHeight > 0f) Whole.Position = Whole.Position with { Y = Mathf.Max(Whole.Position.Y, _deathHeight * (1f - t * t)) };
             _shadow.Visible = t < 1f;
 
             if (!_removeCorpse || _deathTime < SinkStartSeconds) return;

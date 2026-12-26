@@ -25,8 +25,10 @@ Asked for by the user in "survivrs game directions update 1.txt". Done means all
 - **All stages share one layout and three enemy roles** (common, fast, big) for now, with different looks, stats and moves.
 
 ## Reviews
-- Round 1: 2 major, 4 minor. Round 2: 1 major (bullets passed over small slimes), 4 minor. All fixed, except that leaps ignore
+- Round 1: 2 major, 4 minor. Round 2: 1 major (bullets passed over small slimes), 4 minor. Round 3: 2 minor. All fixed, except that leaps ignore
   the spike trap's slow, which is left as it is on purpose: a marked landing spot has to stay true.
+- Full 20, 15 and 10 minute rounds work. Later stages give more levels than the target of 40 (up to 58), so all skill
+  prizes can run out before the end. Left for the balance pass.
 - A bot found stage 6 slightly easier than stage 5. Balance needs notes from real play.
 
 ## Not started
