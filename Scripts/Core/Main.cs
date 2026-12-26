@@ -18,6 +18,7 @@ namespace Survivors
         private readonly HUD _hud = new();
         private readonly UpgradeChoiceUI _upgradeUI = new();
         private readonly RoundSummaryUI _summaryUI = new();
+        private readonly PauseMenu _pause = new();
 
         private Node3D _arenaRoot;
         private Node3D _warmUpStage;
@@ -26,11 +27,12 @@ namespace Survivors
 
         public override void _Ready()
         {
-            foreach (var screen in new CanvasLayer[] { _hud, _title, _settings, _characters, _stages, _skillTree, _upgradeUI, _summaryUI })
+            foreach (var screen in new CanvasLayer[] { _hud, _title, _settings, _characters, _stages, _skillTree, _upgradeUI, _summaryUI, _pause })
             {
                 AddChild(screen);
             }
             _hud.Visible = false;
+            _pause.Settings = _settings;
             RoundManager.Instance.RoundEnded += OnRoundEnded;
 
             ShowTitle();
